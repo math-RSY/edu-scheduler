@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AI손들기 by(D.A.D.)</title>
+  
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+  <style>
+    /* 전체 배경을 어둡게 설정하여 축소 시 경계 확인 용이 */
+    body { 
+      font-family: 'Pretendard', sans-serif; 
+      background: #202124; 
+      margin: 0; height: 100vh; height: 100dvh; overflow: hidden; 
+      touch-action: none; /* 브라우저 기본 줌 방지 */
+    }
+
+    /* 줌이 적용될 래퍼 */
+    #zoom_wrapper {
+      position: relative; width: 100vw; height: 100vh; height: 100dvh;
+      display: flex; flex-direction: column; align-items: center;
+      transition: transform 0.1s ease-out; 
+      transform-origin: center center; /* 중앙 기준 축소/확대 */
+      background: #f0f2f5;
+    }
+
+    .header-area {
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 2px 0; width: 100%; z-index: 10;
+    }
+
+    #status { font-size: 15px; font-weight: bold; color: #1a73e8; margin: 0; }
+
+    .container { 
+      position: relative; width: 100%; flex: 1 1 auto; min-height: 0; margin: 0;
+      display: flex; justify-content: center; align-items: center;
+      overflow: hidden; border-radius: 0; box-shadow: none;
+      background: #000;
+    }
+    video, canvas { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+    
+    .controls {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box;
+      background: transparent;
+    }
+
+    .btn-group { display: flex; gap: 6px; flex-shrink: 0; }
+    /* 시작/진행 안내 문구 (카메라 화면 아래쪽에 표시) */
+    #guide {
+      position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); z-index: 5;
+      background: rgba(0,0,0,0.65); color: #fff; padding: 12px 20px; border-radius: 16px;
+      font-size: clamp(16px, 4.2vw, 26px); font-weight: bold; text-align: center; line-height: 1.4;
+      white-space: pre-line; max-width: 90%; pointer-events: none; transition: opacity 0.2s;
+    }
+    #guide.gold { background: rgba(255,215,0,0.92); color: #000; }
+    #guide.hidden { opacity: 0; }
+    button { padding: 5px 9px; font-size: 13px; font-weight: bold; border-radius: 8px; border: none; cursor: pointer; }
+    button.primary { background: #1a73e8; color: white; }
+    button.reset { background: #ea4335; color: white; }
+
+    /* 로고 영역 */
+    .signature-container {
+        display: flex; align-items: center; color: #333; 
+        font-family: Georgia, serif; font-size: 16px; font-weight: bold;
+        transform: scale(0.32); transform-origin: center; 
+        white-space: nowrap; flex-shrink: 0;
+    }
+    .logo-container {
+        background-color: #000; border: 1px solid #1a1a1a; 
+        display: inline-flex; flex-direction: column; justify-content: center; align-items: center;
+        padding: 2px 8px; margin-left: 5px; 
+    }
+    .logo-text {
+        font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; 
+        text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; 
+    }
+    .initial { letter-spacing: 12px; display: inline-block; margin-right: -13px; }
+    .dot { margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1; }
+    .sub-text { font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; line-height: 1; }
+  </style>
+</head>
+
+<body>
+  <div id="zoom_wrapper">
+    <div class="header-area">
+      <div id="status">손을 빨간 점선 위로 올려 흔들어주세요! 👋</div>
+    </div>
+
+    <div class="container">
+      <video id="input_video" playsinline style="display:none;"></video>
+      <canvas id="output_canvas"></canvas>
+      <div id="guide">📷 카메라 준비 중...\n(카메라 권한을 허용해 주세요)</div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+          <button onclick="switchCamera()" class="primary">📷 카메라 전환</button>
+          <button onclick="resetGame()" class="reset">다시 시작</button>
+      </div>
+      
+      <div class="signature-container">
+          by
+          <div class="logo-container">
+              <div class="logo-text">
+                  <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+              </div>
+              <div class="sub-text">Desiring Angel Devil</div>
+          </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+      document.getElementById('status').innerText = "⚠️ 인터넷 연결을 확인해 주세요. (손 인식 라이브러리를 불러오지 못했습니다)";
+      document.getElementById('status').style.color = "#ea4335";
+      document.getElementById('guide').className = 'hidden';
+      throw new Error("MediaPipe not loaded");
+    }
+    // --- 줌 조절 로직 추가 ---
+    let currentScale = 1;
+    let startDistance = 0;
+    const zoomWrapper = document.getElementById('zoom_wrapper');
+
+    function getDistance(touch1, touch2) {
+      return Math.sqrt(Math.pow(touch2.pageX - touch1.pageX, 2) + Math.pow(touch2.pageY - touch1.pageY, 2));
+    }
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        startDistance = getDistance(e.touches[0], e.touches[1]);
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const currentDistance = getDistance(e.touches[0], e.touches[1]);
+        const delta = currentDistance / startDistance;
+        let newScale = currentScale * delta;
+
+        // 최소 80%(0.8), 최대 120%(1.2)로 제한
+        if (newScale < 0.8) newScale = 0.8;
+        if (newScale > 1.2) newScale = 1.2;
+
+        zoomWrapper.style.transform = `scale(${newScale})`;
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) {
+        const transform = zoomWrapper.style.transform;
+        if (transform) {
+          currentScale = parseFloat(transform.replace('scale(', '').replace(')', '')) || 1;
+        }
+      }
+    });
+
+    // --- AI 손들기 로직 ---
+    const videoElement = document.getElementById('input_video');
+    const canvasElement = document.getElementById('output_canvas');
+    const canvasCtx = canvasElement.getContext('2d');
+    const statusElement = document.getElementById('status');
+    const guideElement = document.getElementById('guide');
+    let cameraReady = false;      // 첫 카메라 화면이 들어왔는지
+    function setGuide(text, mode) {   // mode: 'hidden' | 'gold' | undefined
+      guideElement.textContent = text || guideElement.textContent;
+      guideElement.className = mode === 'hidden' ? 'hidden' : (mode === 'gold' ? 'gold' : '');
+    }
+    const WAVE_GUIDE = "👋 빨간 점선 위로 손을 올리고\n흔들어 주세요!";
+    const READY_TEXT = "손을 빨간 점선 위로 올려 흔들어주세요! 👋";
+
+    const LINE_Y = 0.6;          // 이 선보다 위로 손가락 끝이 올라가야 함
+    const WAVE_AMP = 0.03;        // 한 번 흔들 때 최소 이동폭(화면 비율) - 손 떨림보다 크게
+    const WAVE_REVERSALS = 2;     // 방향이 바뀐 횟수 (좌→우→좌)
+    const WAVE_WINDOW_MS = 1200;  // 이 시간 안에 흔들어야 인정
+    const MATCH_DIST = 0.2;       // 같은 손으로 이어 붙이는 최대 거리(프레임 사이)
+    const MAX_MISSED = 12;        // 이 프레임 수 동안 안 보이면 추적 종료
+
+    let currentFacingMode = 'environment';
+    let camera = null;
+    let tracks = {};              // 손마다 고정 번호(id)로 추적
+    let nextTrackId = 1;
+    let winnerId = null;
+
+    // ----- 소리: 첫 터치 때 켜 둠 (브라우저가 자동 재생을 막기 때문) -----
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    function playWinSound() {
+      try {
+        unlockAudio();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.type = 'sine'; osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+      } catch (e) {}
+    }
+
+    function showError(msg) { statusElement.innerText = msg; statusElement.style.color = "#ea4335"; }
+
+    // ----- 손 추적: 인식 순서가 바뀌어도 같은 손은 같은 번호 유지 -----
+    function palmCenter(lm) {
+      const idx = [0, 5, 9, 13, 17];
+      return { x: idx.reduce((s, i) => s + lm[i].x, 0) / idx.length, y: idx.reduce((s, i) => s + lm[i].y, 0) / idx.length };
+    }
+    function assignTracks(hands) {
+      const centers = hands.map(palmCenter), pairs = [];
+      for (const id in tracks) centers.forEach((c, i) => pairs.push([Math.hypot(c.x - tracks[id].pos.x, c.y - tracks[id].pos.y), id, i]));
+      pairs.sort((p, q) => p[0] - q[0]);
+      const usedTrack = new Set(), assigned = new Array(hands.length).fill(null);
+      for (const [d, id, i] of pairs) {
+        if (d > MATCH_DIST || usedTrack.has(id) || assigned[i] !== null) continue;
+        usedTrack.add(id); assigned[i] = id;
+      }
+      hands.forEach((lm, i) => {
+        if (assigned[i] === null) { assigned[i] = String(nextTrackId++); tracks[assigned[i]] = { pos: centers[i], samples: [], missed: 0 }; }
+        tracks[assigned[i]].pos = centers[i]; tracks[assigned[i]].missed = 0;
+      });
+      for (const id in tracks) {
+        if (!usedTrack.has(id) && !assigned.includes(id)) {
+          tracks[id].missed++;
+          if (tracks[id].missed > MAX_MISSED && id !== winnerId) delete tracks[id];
+        }
+      }
+      return assigned;
+    }
+
+    // ----- 흔들기 판정: 최근 1.2초 동안 방향이 2번 이상 바뀌고, 한 번에 3% 이상 움직여야 함 -----
+    function countReversals(values) {
+      let dir = 0, ext = values[0], rev = 0;
+      for (const v of values) {
+        if (dir === 0) { if (v > ext + WAVE_AMP) { dir = 1; ext = v; } else if (v < ext - WAVE_AMP) { dir = -1; ext = v; } }
+        else if (dir === 1) { if (v > ext) ext = v; else if (v < ext - WAVE_AMP) { dir = -1; ext = v; rev++; } }
+        else { if (v < ext) ext = v; else if (v > ext + WAVE_AMP) { dir = 1; ext = v; rev++; } }
+      }
+      return rev;
+    }
+    function isWaving(samples) {
+      if (samples.length < 4) return false;
+      return countReversals(samples.map(s => s.x)) >= WAVE_REVERSALS || countReversals(samples.map(s => s.y)) >= WAVE_REVERSALS;
+    }
+
+    const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+    hands.setOptions({ maxNumHands: 30, modelComplexity: 0, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
+
+    hands.onResults((results) => {
+      const W = results.image.width, H = results.image.height;
+      if (canvasElement.width !== W || canvasElement.height !== H) { canvasElement.width = W; canvasElement.height = H; }
+      const mirror = (currentFacingMode === 'user');       // 전면 카메라는 거울처럼 보여 줌
+      const mx = (x) => mirror ? 1 - x : x;
+
+      canvasCtx.save();
+      canvasCtx.clearRect(0, 0, W, H);
+      if (mirror) { canvasCtx.translate(W, 0); canvasCtx.scale(-1, 1); }
+      canvasCtx.drawImage(results.image, 0, 0, W, H);
+      if (mirror) canvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+
+      canvasCtx.beginPath();
+      canvasCtx.moveTo(0, H * LINE_Y); canvasCtx.lineTo(W, H * LINE_Y);
+      canvasCtx.strokeStyle = 'rgba(234, 67, 53, 0.6)'; canvasCtx.lineWidth = 4;
+      canvasCtx.setLineDash([15, 10]); canvasCtx.stroke(); canvasCtx.setLineDash([]);
+
+      const list = results.multiHandLandmarks || [];
+      const ids = assignTracks(list);
+      const now = performance.now();
+
+      list.forEach((landmarks, i) => {
+        const id = ids[i], tr = tracks[id], tip = landmarks[8];
+        if (tip.y < LINE_Y) {
+          tr.samples.push({ t: now, x: tip.x, y: tip.y });
+          while (tr.samples.length && now - tr.samples[0].t > WAVE_WINDOW_MS) tr.samples.shift();
+          if (winnerId === null && isWaving(tr.samples)) {
+            winnerId = id;
+            statusElement.innerText = "🏆 1등 당첨!"; statusElement.style.color = "#ea4335";
+            playWinSound();
+          }
+        } else {
+          tr.samples = [];                                  // 선 아래로 내려가면 다시 처음부터
+        }
+
+        const isWinner = (winnerId === id);
+        const drawn = mirror ? landmarks.map(p => ({ ...p, x: 1 - p.x })) : landmarks;
+        drawConnectors(canvasCtx, drawn, HAND_CONNECTIONS,
+          isWinner ? { color: '#FFD700', lineWidth: 12 } : { color: '#FFFFFF', lineWidth: 2 });
+        if (isWinner) drawWinnerBadge(mx(tip.x) * W, tip.y * H);
+      });
+      canvasCtx.restore();
+
+      // 안내 문구: 카메라 준비 → 손 올리기 안내 → (손이 선 위에 있으면 숨김) → 당첨 시 다시 시작 안내
+      cameraReady = true;
+      if (winnerId !== null) setGuide("🏆 다시 하려면 아래 [다시 시작]을 눌러 주세요", 'gold');
+      else if (list.some(lm => lm[8].y < LINE_Y)) setGuide(WAVE_GUIDE, 'hidden');
+      else setGuide(WAVE_GUIDE);
+    });
+
+    function drawWinnerBadge(x, y) {
+      canvasCtx.shadowBlur = 15; canvasCtx.shadowColor = "rgba(255, 215, 0, 0.8)";
+      canvasCtx.fillStyle = "#FFD700"; canvasCtx.beginPath(); canvasCtx.arc(x, y - 50, 35, 0, Math.PI * 2); canvasCtx.fill();
+      canvasCtx.shadowBlur = 0; canvasCtx.fillStyle = "#000"; canvasCtx.font = "bold 26px Arial"; canvasCtx.textAlign = "center";
+      canvasCtx.fillText("1st 🏆", x, y - 42);
+    }
+
+    async function startCamera(mode) {
+      cameraReady = false; setGuide("📷 카메라 준비 중...\n(카메라 권한을 허용해 주세요)");
+      try {
+        if (camera) await camera.stop();
+        camera = new Camera(videoElement, {
+          onFrame: async () => { await hands.send({ image: videoElement }); },
+          facingMode: mode, width: 1280, height: 720
+        });
+        await camera.start();
+      } catch (e) {
+        showError("📷 카메라를 사용할 수 없습니다. 권한과 연결을 확인해 주세요."); setGuide("", 'hidden');
+      }
+    }
+
+    window.resetGame = () => { winnerId = null; tracks = {}; statusElement.innerText = READY_TEXT; statusElement.style.color = "#1a73e8"; if (cameraReady) setGuide(WAVE_GUIDE); };
+    window.switchCamera = () => { currentFacingMode = (currentFacingMode === 'user') ? 'environment' : 'user'; resetGame(); startCamera(currentFacingMode); };
+
+    startCamera(currentFacingMode);
+  </script>
+</body>
+</html>
