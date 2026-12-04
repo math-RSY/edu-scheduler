@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스퀘어게임 by(D.A.D.)</title>
+    <style>
+        /* --- 기본 UI 스타일 --- */
+        body {
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 10px;
+            text-align: center;
+            user-select: none;
+        }
+        
+        h1 { margin: 5px 0 15px 0; font-size: 1.5rem; color: #333; }
+
+        /* 스코어보드 */
+        .scoreboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .player-card {
+            flex: 1;
+            padding: 10px;
+            border-radius: 12px;
+            background-color: #e0e0e0;
+            color: #aaa;
+            font-weight: bold;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .player-card.black.active {
+            background-color: #222; color: white; transform: scale(1.05);
+            border: 2px solid #000; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .player-card.white.active {
+            background-color: #fff; color: #222; transform: scale(1.05);
+            border: 2px solid #ccc; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .player-card.winner {
+            background-color: #ffeb3b !important; color: #d32f2f !important;
+            border-color: #fbc02d !important; animation: bounce 0.6s infinite alternate;
+        }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+
+        .center-msg { font-size: 0.9rem; color: #666; }
+
+        /* 컨트롤 패널 */
+        .controls {
+            background: white; padding: 10px 15px; border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 10px;
+            width: 100%; max-width: 600px; box-sizing: border-box;
+        }
+        .radio-group { display: flex; justify-content: center; gap: 15px; margin-bottom: 10px; font-size: 0.9rem; }
+        .btn-group { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+        
+        button {
+            padding: 8px 12px; font-size: 0.95rem; cursor: pointer; border: none;
+            border-radius: 6px; color: white; transition: opacity 0.2s;
+            display: flex; align-items: center; gap: 5px;
+        }
+        button:hover { opacity: 0.85; }
+        .undo-btn { background-color: #FF9800; }
+        .reset-btn { background-color: #4CAF50; }
+        .help-btn { background-color: #2196F3; }
+
+        /* --- 게임 영역 레이아웃 --- */
+        .game-container {
+            width: 100%;
+            max-width: 800px; /* 캔버스 최대 너비 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        canvas {
+            background-color: #DCB35C;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
+            cursor: crosshair;
+            width: 100%; /* 반응형 */
+            height: auto;
+            border-radius: 4px;
+        }
+
+        /* --- 로고 영역 (transform: scale 적용) --- */
+        .logo-footer {
+            width: 100%;
+            display: flex;
+            justify-content: flex-end; /* 오른쪽 정렬 */
+            margin-top: 10px;
+            font-family: Georgia, 'Times New Roman', Times, serif;
+            /* scale 사용 시 발생하는 주변 여백을 보정하기 위한 설정 */
+            height: 50px; 
+            align-items: center;
+        }
+
+        .dad-signature-container {
+            display: flex;
+            align-items: center;
+            color: #888;
+            font-size: 16px;
+            font-weight: bold;
+            /* 이 부분에서 0.4배로 축소하고 오른쪽 끝에 고정합니다 */
+            transform: scale(0.4);
+            transform-origin: right center; 
+        }
+
+        .dad-logo-container {
+            background-color: #000;
+            border: 1px solid #1a1a1a;
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 5px;
+            margin-left: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+        }
+
+        .dad-logo-text {
+            font-size: 40px;
+            font-weight: bold;
+            color: #FFD700;
+            margin: 0;
+            line-height: 1;
+            text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700;
+        }
+
+        .dad-initial {
+            letter-spacing: 12px;
+            display: inline-block;
+            margin-right: -13px;
+        }
+
+        .dad-dot {
+            margin: 0; padding: 0;
+            display: inline-block; 
+            position: relative; 
+            top: -5px;
+            font-size: 35px;
+            line-height: 1;
+        }
+
+        .dad-sub-text {
+            font-size: 8px;
+            color: #a8a8a8;
+            letter-spacing: 1px;
+            margin-top: 2px;
+            margin-bottom: 0;
+            line-height: 1;
+        }
+
+        /* 모달 스타일 */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .modal-overlay.show { opacity: 1; pointer-events: auto; }
+        .modal-content {
+            background: white; padding: 25px; border-radius: 15px;
+            max-width: 400px; width: 85%; text-align: left;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5); position: relative;
+        }
+        .modal-content h2 { margin-top: 0; text-align: center; color: #333; }
+        .modal-content ul { padding-left: 20px; line-height: 1.6; color: #444; }
+        .close-hint { text-align: center; margin-top: 20px; font-size: 0.9rem; color: #888; }
+    </style>
+</head>
+<body>
+
+    <div id="helpModal" class="modal-overlay show" onclick="closeHelp()">
+        <div class="modal-content">
+            <h2>📜 게임 규칙</h2>
+            <ul>
+                <li><strong>목표:</strong> 선택한 도형(정사각형 등)을 먼저 만드세요.</li>
+                <li><strong>특징:</strong> 삐딱하게 <strong>기울어진 도형</strong>도 인정됩니다!</li>
+                <li><strong>방법:</strong> 바둑판의 교차점을 클릭해 돌을 둡니다.</li>
+                <li><strong>전략:</strong> 상대방이 도형을 못 만들게 방해하세요.</li>
+            </ul>
+            <div class="close-hint">(화면 아무 곳이나 누르면 닫힙니다)</div>
+        </div>
+    </div>
+
+    <h1>📐 스퀘어게임</h1>
+
+    <div class="scoreboard">
+        <div id="p1-card" class="player-card black active">⚫ 흑돌 (Black)</div>
+        <div class="center-msg">VS</div>
+        <div id="p2-card" class="player-card white">⚪ 백돌 (White)</div>
+    </div>
+
+    <div class="controls">
+        <div class="radio-group">
+            <label><input type="radio" name="targetShape" value="parallelogram"> 평행사변형</label>
+            <label><input type="radio" name="targetShape" value="rectangle"> 직사각형</label>
+            <label><input type="radio" name="targetShape" value="square" checked> 정사각형</label>
+        </div>
+        <div class="btn-group">
+            <button class="undo-btn" onclick="undo()">↩️ 무르기</button>
+            <button class="reset-btn" onclick="initGame()">🔄 다시 시작</button>
+            <button class="help-btn" onclick="openHelp(event)">❓ 도움말</button>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <canvas id="gameBoard" width="800" height="800"></canvas>
+        
+        <div class="logo-footer">
+            <div class="dad-signature-container">
+                by
+                <div class="dad-logo-container">
+                    <div class="dad-logo-text">
+                        <span class="dad-initial">D</span><span class="dad-dot">.</span><span class="dad-initial">A</span><span class="dad-dot">.</span><span class="dad-initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dad-dot">.</span>
+                    </div>
+                    <div class="dad-sub-text">Desiring Angel Devil</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameBoard');
+        const ctx = canvas.getContext('2d');
+        const p1Card = document.getElementById('p1-card');
+        const p2Card = document.getElementById('p2-card');
+        const helpModal = document.getElementById('helpModal');
+        
+        const BOARD_SIZE = 20; 
+        const PADDING = 30;    
+        const CELL_SIZE = (canvas.width - PADDING * 2) / (BOARD_SIZE - 1);
+        
+        let board = []; 
+        let stones = { 1: [], 2: [] }; 
+        let history = []; 
+        let turn = 1; 
+        let gameOver = false;
+        let winningShape = null; 
+
+        function closeHelp() { helpModal.classList.remove('show'); }
+        function openHelp(e) { e.stopPropagation(); helpModal.classList.add('show'); }
+
+        function initGame() {
+            board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+            stones = { 1: [], 2: [] };
+            history = [];
+            turn = 1;
+            gameOver = false;
+            winningShape = null;
+            updateTurnUI();
+            drawBoard();
+        }
+
+        function updateTurnUI() {
+            p1Card.classList.remove('active', 'winner');
+            p2Card.classList.remove('active', 'winner');
+            p1Card.innerText = "⚫ 흑돌 (Black)";
+            p2Card.innerText = "⚪ 백돌 (White)";
+
+            if (gameOver) {
+                if (turn === 1) {
+                    p1Card.classList.add('active', 'winner');
+                    p1Card.innerText = "🏆 흑돌 승리!";
+                } else {
+                    p2Card.classList.add('active', 'winner');
+                    p2Card.innerText = "🏆 백돌 승리!";
+                }
+            } else {
+                if (turn === 1) p1Card.classList.add('active');
+                else p2Card.classList.add('active');
+            }
+        }
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // 격자
+            ctx.beginPath();
+            ctx.strokeStyle = "#333";
+            ctx.lineWidth = 1;
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                const pos = PADDING + i * CELL_SIZE;
+                ctx.moveTo(PADDING, pos);
+                ctx.lineTo(canvas.width - PADDING, pos);
+                ctx.moveTo(pos, PADDING);
+                ctx.lineTo(pos, canvas.height - PADDING);
+            }
+            ctx.stroke();
+
+            // 화점
+            const dots = [3, 9, 16];
+            ctx.fillStyle = "black";
+            for (let x of dots) {
+                for (let y of dots) {
+                    ctx.beginPath();
+                    ctx.arc(PADDING + x * CELL_SIZE, PADDING + y * CELL_SIZE, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 돌
+            for (let h of history) {
+                drawStone(h.x, h.y, h.player);
+            }
+            
+            // 승리 선
+            if (winningShape) {
+                drawWinningLines(winningShape);
+            }
+        }
+
+        function drawStone(x, y, player) {
+            ctx.beginPath();
+            const cx = PADDING + x * CELL_SIZE;
+            const cy = PADDING + y * CELL_SIZE;
+            
+            ctx.arc(cx, cy, CELL_SIZE * 0.42, 0, Math.PI * 2);
+            if (player === 1) { 
+                const grad = ctx.createRadialGradient(cx - 5, cy - 5, 2, cx, cy, 15);
+                grad.addColorStop(0, "#555"); grad.addColorStop(1, "#000");
+                ctx.fillStyle = grad;
+            } else { 
+                const grad = ctx.createRadialGradient(cx - 5, cy - 5, 2, cx, cy, 15);
+                grad.addColorStop(0, "#fff"); grad.addColorStop(1, "#ddd");
+                ctx.fillStyle = grad;
+            }
+            ctx.fill();
+            if (player === 2) { ctx.strokeStyle = "#ccc"; ctx.lineWidth = 1; ctx.stroke(); }
+            
+            // 마지막 수 표시
+            if (!gameOver && history.length > 0) {
+                const last = history[history.length - 1];
+                if (last.x === x && last.y === y) {
+                    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = player === 1 ? "#ff5252" : "#448aff"; ctx.fill();
+                }
+            }
+        }
+
+        function drawWinningLines(points) {
+            const cx = (points[0].x + points[1].x + points[2].x + points[3].x) / 4;
+            const cy = (points[0].y + points[1].y + points[2].y + points[3].y) / 4;
+            points.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+            ctx.beginPath();
+            ctx.strokeStyle = "rgba(255, 0, 0, 0.8)";
+            ctx.lineWidth = 6;
+            ctx.lineJoin = "round";
+            ctx.moveTo(PADDING + points[0].x * CELL_SIZE, PADDING + points[0].y * CELL_SIZE);
+            for (let i = 1; i < 4; i++) ctx.lineTo(PADDING + points[i].x * CELL_SIZE, PADDING + points[i].y * CELL_SIZE);
+            ctx.closePath(); ctx.stroke();
+        }
+
+        function undo() {
+            if (history.length === 0) return;
+            const lastMove = history.pop();
+            board[lastMove.y][lastMove.x] = 0;
+            stones[lastMove.player] = stones[lastMove.player].filter(s => !(s.x === lastMove.x && s.y === lastMove.y));
+            turn = lastMove.player; 
+            if (gameOver) { gameOver = false; winningShape = null; }
+            updateTurnUI(); drawBoard();
+        }
+
+        function checkWin(player) {
+            const myStones = stones[player];
+            if (myStones.length < 4) return null;
+            const targetShape = document.querySelector('input[name="targetShape"]:checked').value;
+            const lastStone = myStones[myStones.length - 1];
+            const others = myStones.slice(0, myStones.length - 1);
+            const n = others.length;
+            if (n < 3) return null;
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    for (let k = j + 1; k < n; k++) {
+                        const points = [lastStone, others[i], others[j], others[k]];
+                        if (checkShape(points, targetShape)) return points;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function distSq(p1, p2) { return Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2); }
+
+        function checkShape(points, target) {
+            let isPara = false; let p = points;
+            let pairs = [[[0,1], [2,3]], [[0,2], [1,3]], [[0,3], [1,2]]];
+            let diag1, diag2, side1, side2;
+            for (let pair of pairs) {
+                const [a, b] = pair[0]; const [c, d] = pair[1];
+                if (p[a].x + p[b].x === p[c].x + p[d].x && p[a].y + p[b].y === p[c].y + p[d].y) {
+                    if ((p[c].x - p[a].x)*(p[d].y - p[a].y) - (p[c].y - p[a].y)*(p[d].x - p[a].x) === 0) continue;
+                    isPara = true;
+                    diag1 = distSq(p[a], p[b]); diag2 = distSq(p[c], p[d]);
+                    side1 = distSq(p[a], p[c]); side2 = distSq(p[a], p[d]);
+                    break;
+                }
+            }
+            if (!isPara) return false;
+            if (target === 'parallelogram') return true;
+            const isRect = (diag1 === diag2);
+            if (target === 'rectangle') return isRect;
+            return isRect && (side1 === side2);
+        }
+
+        canvas.addEventListener('click', (e) => {
+            if (gameOver) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+            const x = Math.round((mouseX - PADDING) / CELL_SIZE);
+            const y = Math.round((mouseY - PADDING) / CELL_SIZE);
+
+            if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[y][x] === 0) {
+                board[y][x] = turn;
+                stones[turn].push({x, y});
+                history.push({x, y, player: turn});
+                const winPoints = checkWin(turn);
+                if (winPoints) {
+                    gameOver = true; winningShape = winPoints;
+                    drawBoard(); updateTurnUI();
+                } else {
+                    turn = turn === 1 ? 2 : 1;
+                    drawBoard(); updateTurnUI();
+                }
+            }
+        });
+
+        document.querySelectorAll('input[name="targetShape"]').forEach(radio => {
+            radio.addEventListener('change', () => { });
+        });
+
+        initGame();
+    </script>
+</body>
+</html>

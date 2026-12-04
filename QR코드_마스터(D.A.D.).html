@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>다기능 QR코드 마스터 (by D.A.D.)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        /* --- 전체 배경 및 폰트 설정 --- */
+        body { 
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            background-color: #f5f6fa; 
+            position: relative; 
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* --- D.A.D. 우측 상단 로고 스타일 --- */
+        .signature-container {
+            font-family: Georgia, 'Times New Roman', Times, serif; 
+            display: flex; 
+            align-items: center; 
+            color: #333; 
+            font-size: 16px; 
+            font-weight: bold;
+            position: absolute; 
+            top: 20px; 
+            right: 20px; 
+            transform: scale(0.4); 
+            transform-origin: top right; 
+            z-index: 1000; 
+        }
+        .logo-container {
+            background-color: #000; 
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 5px; 
+            margin-left: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2); 
+        }
+        .logo-text {
+            font-size: 40px; 
+            font-weight: bold;
+            color: #FFD700; 
+            margin: 0; 
+            line-height: 1; 
+            text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; 
+        }
+        .initial { letter-spacing: 12px; display: inline-block; margin-right: -13px; }
+        .dot { position: relative; top: -5px; font-size: 35px; }
+        .sub-text { font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; }
+
+        /* 메인 UI 스타일 */
+        .container { 
+            background: white; 
+            padding: 40px; 
+            border-radius: 15px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+            text-align: center; 
+            max-width: 450px; 
+            width: 100%; 
+            box-sizing: border-box;
+            z-index: 10;
+        }
+        h2 { margin-top: 0; color: #2f3640; margin-bottom: 20px;}
+
+        /* 탭 메뉴 스타일 */
+        .tab-menu {
+            display: flex;
+            margin-bottom: 20px;
+            background: #eee;
+            border-radius: 10px;
+            padding: 5px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-weight: bold;
+            color: #7f8fa6;
+            font-size: 15px;
+            transition: 0.3s;
+        }
+        .tab-btn.active {
+            background: white;
+            color: #00a8ff;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        /* 타입 선택 드롭다운 */
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #00a8ff;
+            border-radius: 8px;
+            font-size: 16px;
+            background-color: #f1f9ff;
+            font-weight: bold;
+            color: #0097e6;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+        select:focus { outline: none; }
+
+        .input-group { margin-bottom: 20px; }
+        .dynamic-input { display: none; }
+        .dynamic-input.active { display: block; }
+
+        input[type="text"], input[type="password"], textarea { 
+            width: 100%; 
+            padding: 12px; 
+            margin-bottom: 8px; 
+            border: 1px solid #dcdde1; 
+            border-radius: 8px; 
+            font-size: 15px; 
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #00a8ff;
+            box-shadow: 0 0 5px rgba(0, 168, 255, 0.3);
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        
+        .divider {
+            border-top: 1px dashed #dcdde1;
+            margin: 15px 0;
+        }
+
+        /* ★ [수정] 스타일 옵션 한 줄 정렬 보장용 CSS ★ */
+        .style-options {
+            display: flex;
+            justify-content: space-evenly;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0 20px 0;
+            background: #f8f9fa;
+            padding: 12px 5px;
+            border-radius: 8px;
+            border: 1px solid #e1e8ed;
+        }
+        .style-options label {
+            font-size: 14px;
+            font-weight: bold;
+            color: #4b6584;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap; /* 글자가 화면 공간이 좁아도 절대로 줄바꿈되지 않게 방어 */
+            flex-shrink: 0;     /* 글자 박스가 찌그러지지 않게 방어 */
+        }
+        .style-options input[type="radio"] {
+            margin: 0;
+            cursor: pointer;
+        }
+
+        /* 스캔 영역 스타일 */
+        #drop-area {
+            border: 2px dashed #00a8ff;
+            background: #f1f9ff;
+            padding: 30px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        #result-area {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: left;
+            display: none;
+            word-break: break-all;
+            border: 1px solid #dcdde1;
+        }
+        .result-label { font-weight: bold; color: #2f3640; font-size: 14px; }
+        .result-content { margin: 10px 0; color: #00a8ff; font-weight: bold; }
+
+        canvas { 
+            margin-bottom: 20px; 
+            border: 1px solid #f1f2f6; 
+            border-radius: 10px; 
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            max-width: 100%; 
+            height: auto;
+            display: none;
+        }
+        
+        button.main-btn { 
+            background-color: #00a8ff; 
+            color: white; 
+            border: none; 
+            padding: 14px 24px; 
+            border-radius: 8px; 
+            font-size: 16px; 
+            cursor: pointer; 
+            transition: background-color 0.2s; 
+            width: 100%; 
+            font-weight: bold;
+        }
+        button.main-btn:hover { background-color: #0097e6; }
+        .placeholder-text { 
+            color: #7f8fa6; 
+            font-size: 14px; 
+            margin-bottom: 20px; 
+            padding: 40px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="signature-container">
+        by
+        <div class="logo-container">
+            <div class="logo-text">
+                <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+            </div>
+            <div class="sub-text">Desiring Angel Devil</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>📱 맞춤형 QR코드 도구</h2>
+
+        <div class="tab-menu">
+            <button class="tab-btn active" id="btn-make" onclick="openTab('make')">QR 만들기</button>
+            <button class="tab-btn" id="btn-read" onclick="openTab('read')">QR 인식하기</button>
+        </div>
+
+        <div id="make-section" class="section active">
+            <select id="qrType" onchange="changeInputType()">
+                <option value="url">🔗 웹사이트 주소 (URL)</option>
+                <option value="wifi">📶 와이파이 (Wi-Fi) 연결</option>
+                <option value="phone">📞 전화 걸기</option>
+                <option value="email">✉️ 이메일 보내기</option>
+                <option value="text">📝 일반 텍스트/메모</option>
+            </select>
+            
+            <div class="input-group">
+                <div id="input-url" class="dynamic-input active"><input type="text" id="val-url" placeholder="https://..." autocomplete="off"></div>
+                <div id="input-wifi" class="dynamic-input">
+                    <input type="text" id="val-wifi-ssid" placeholder="와이파이 이름 (SSID)" autocomplete="off">
+                    <input type="text" id="val-wifi-pw" placeholder="비밀번호 (없는 경우 비워둠)" autocomplete="off">
+                </div>
+                <div id="input-phone" class="dynamic-input"><input type="text" id="val-phone" placeholder="전화번호 입력 (예: 010-1234-5678)" autocomplete="off"></div>
+                <div id="input-email" class="dynamic-input"><input type="text" id="val-email" placeholder="이메일 주소 입력" autocomplete="off"></div>
+                <div id="input-text" class="dynamic-input"><textarea id="val-text" placeholder="여기에 텍스트나 메모를 입력하세요"></textarea></div>
+
+                <div class="style-options">
+                    <label><input type="radio" name="qrStyle" value="square" checked onchange="renderQR()"> 🔲 기본 사각형</label>
+                    <label><input type="radio" name="qrStyle" value="round" onchange="renderQR()"> 🟢 부드러운 원형</label>
+                </div>
+
+                <div class="divider"></div>
+                <input type="text" id="titleInput" placeholder="💡 QR코드 아래 들어갈 제목 (선택사항 - 파일명으로 사용됨)" autocomplete="off">
+            </div>
+            
+            <canvas id="final-canvas"></canvas>
+            <div id="empty-msg" class="placeholder-text">내용을 입력하면 이곳에<br>QR코드가 즉시 나타납니다.</div>
+            
+            <button class="main-btn" onclick="saveQR()">그림 파일로 저장하기</button>
+        </div>
+
+        <div id="read-section" class="section">
+            <div id="drop-area" onclick="document.getElementById('file-input').click()">
+                <p>📸 폰으로 <b>사진 촬영</b>하거나<br>이미지를 선택해 주세요</p>
+                <input type="file" id="file-input" accept="image/*" style="display:none" onchange="decodeQR(this.files)">
+            </div>
+            
+            <div id="result-area">
+                <div class="result-label">🔍 분석 결과:</div>
+                <div id="result-text" class="result-content"></div>
+                <button id="go-btn" class="main-btn" style="display:none; font-size: 14px; padding: 10px; margin-top: 10px;">링크 바로가기</button>
+            </div>
+            <canvas id="hidden-scan-canvas" style="display:none;"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // --- 탭 전환 기능 ---
+        function openTab(tabName) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName + '-section').classList.add('active');
+            if(tabName === 'make') document.getElementById('btn-make').classList.add('active');
+            else document.getElementById('btn-read').classList.add('active');
+        }
+
+        // --- [생성] 기능 ---
+        const finalCanvas = document.getElementById('final-canvas');
+        const ctx = finalCanvas.getContext('2d');
+        const emptyMsg = document.getElementById('empty-msg');
+        const titleInput = document.getElementById('titleInput');
+        const qrType = document.getElementById('qrType');
+        
+        const hiddenCanvas = document.createElement('canvas');
+        const qrSize = 250; 
+        const padding = 20; // 상하좌우 여백 공간
+        
+        const qr = new QRious({
+            element: hiddenCanvas,
+            size: qrSize,
+            background: 'white',
+            foreground: 'black'
+        });
+
+        function changeInputType() {
+            document.querySelectorAll('.dynamic-input').forEach(el => el.classList.remove('active'));
+            document.getElementById(`input-${qrType.value}`).classList.add('active');
+            renderQR();
+        }
+
+        function generateQRValue() {
+            const type = qrType.value;
+            if (type === 'url') return document.getElementById('val-url').value.trim();
+            else if (type === 'wifi') {
+                const ssid = document.getElementById('val-wifi-ssid').value.trim();
+                const pw = document.getElementById('val-wifi-pw').value.trim();
+                return ssid ? `WIFI:T:WPA;S:${ssid};P:${pw};;` : '';
+            } else if (type === 'phone') {
+                const phone = document.getElementById('val-phone').value.trim();
+                return phone ? `tel:${phone}` : '';
+            } else if (type === 'email') {
+                const email = document.getElementById('val-email').value.trim();
+                return email ? `mailto:${email}` : '';
+            } else if (type === 'text') return document.getElementById('val-text').value.trim();
+            return '';
+        }
+
+        function renderQR() {
+            const qrTextValue = generateQRValue();
+            const title = titleInput.value.trim();
+
+            if (!qrTextValue) {
+                finalCanvas.style.display = 'none';
+                emptyMsg.style.display = 'block';
+                return;
+            }
+
+            qr.value = qrTextValue;
+            const textSpace = title ? 50 : 0; 
+            
+            finalCanvas.width = qrSize + (padding * 2);
+            finalCanvas.height = qrSize + (padding * 2) + textSpace;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+
+            const selectedStyle = document.querySelector('input[name="qrStyle"]:checked').value;
+            const startX = padding;
+            const startY = padding;
+
+            if (selectedStyle === 'round') {
+                const hiddenCtx = hiddenCanvas.getContext('2d');
+                const imgData = hiddenCtx.getImageData(0, 0, qrSize, qrSize);
+                const data = imgData.data;
+                
+                let blockSize = 1;
+                for(let x=0; x<qrSize; x++) {
+                    if(data[x * 4] < 128) {
+                        let w = 0;
+                        while((x+w) < qrSize && data[(x+w) * 4] < 128) { w++; }
+                        if(w > 1 && w < 30) { blockSize = w; break; }
+                    }
+                }
+                if(blockSize <= 1) blockSize = 5;
+                
+                for (let y = 0; y < qrSize; y += blockSize) {
+                    for (let x = 0; x < qrSize; x += blockSize) {
+                        const midX = Math.min(x + Math.floor(blockSize/2), qrSize - 1);
+                        const midY = Math.min(y + Math.floor(blockSize/2), qrSize - 1);
+                        if (data[(midY * qrSize + midX) * 4] < 128) {
+                            ctx.fillStyle = "black";
+                            ctx.beginPath();
+                            const radius = (blockSize / 2) * 0.95;
+                            ctx.arc(startX + x + blockSize/2, startY + y + blockSize/2, radius, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+            } else {
+                ctx.drawImage(hiddenCanvas, startX, startY);
+            }
+
+            if (title) {
+                ctx.fillStyle = '#2f3640'; 
+                ctx.font = 'bold 18px "Malgun Gothic", sans-serif'; 
+                ctx.textAlign = 'center'; 
+                ctx.textBaseline = 'middle';
+                ctx.fillText(title, finalCanvas.width / 2, startY + qrSize + padding + (textSpace / 2) - 5); 
+            }
+
+            finalCanvas.style.display = 'inline-block';
+            emptyMsg.style.display = 'none';
+        }
+
+        document.querySelectorAll('input, textarea').forEach(el => el.addEventListener('input', renderQR));
+
+        function saveQR() {
+            const qrTextValue = generateQRValue();
+            if (!qrTextValue) {
+                alert("저장할 내용이 부족합니다. 빈칸을 먼저 채워주세요.");
+                return;
+            }
+            const title = titleInput.value.trim();
+            const fileName = title ? `${title}.png` : `${qrType.value}_qrcode.png`;
+
+            const imageURL = finalCanvas.toDataURL("image/png");
+            const link = document.createElement('a');
+            link.href = imageURL;
+            link.download = fileName; 
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- [인식] 기능 ---
+        function decodeQR(files) {
+            const file = files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const cvs = document.getElementById('hidden-scan-canvas');
+                    const c = cvs.getContext('2d');
+                    cvs.width = img.width; cvs.height = img.height;
+                    c.drawImage(img, 0, 0);
+                    const imgData = c.getImageData(0, 0, cvs.width, cvs.height);
+                    const code = jsQR(imgData.data, imgData.width, imgData.height);
+
+                    const resArea = document.getElementById('result-area');
+                    const resText = document.getElementById('result-text');
+                    const goBtn = document.getElementById('go-btn');
+
+                    if (code) {
+                        resArea.style.display = 'block';
+                        resText.innerText = code.data;
+                        if (code.data.startsWith('http')) {
+                            goBtn.style.display = 'block';
+                            goBtn.onclick = () => window.open(code.data, '_blank');
+                        } else { goBtn.style.display = 'none'; }
+                    } else {
+                        alert("QR코드를 찾을 수 없습니다. 선명한 사진을 올려주세요.");
+                        resArea.style.display = 'none';
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    </script>
+</body>
+</html>

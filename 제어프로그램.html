@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 클래스룸 실시간 화면 제어 컨트롤러</title>
+    <style>
+        /* 글로벌 스타일 정의 (WeasyPrint 및 웹 렌더링 최적화 호환 레이아웃) */
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            font-family: 'Malgun Gothic', -apple-system, sans-serif;
+            background-color: #f0f4f8;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .main-header {
+            text-align: center;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .main-header h1 { margin: 0; font-size: 24px; font-weight: bold; }
+        .main-header p { margin: 5px 0 0 0; font-size: 14px; opacity: 0.8; }
+
+        /* 화면 2분할 대시보드 컨테이너 */
+        .workspace {
+            display: block;
+        }
+        .panel {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #e1e8ed;
+        }
+        
+        /* 세부 영역 컬러 테마 가이드 강조 */
+        .panel-teacher { border-left: 6px solid #007bff; }
+        .panel-student { border-left: 6px solid #28a745; position: relative; }
+        
+        h2 { font-size: 18px; margin-top: 0; color: #222; display: flex; align-items: center; gap: 8px; }
+        hr { border: 0; height: 1px; background: #e1e8ed; margin: 20px 0; }
+
+        /* UI 컴포넌트 스타일링 */
+        .control-group { margin-bottom: 15px; }
+        .control-label { font-weight: bold; font-size: 14px; color: #555; display: block; margin-bottom: 8px; }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        button:hover { background-color: #0056b3; transform: translateY(-1px); }
+        button:active { transform: translateY(1px); }
+        
+        .btn-alert { background-color: #dc3545; }
+        .btn-alert:hover { background-color: #bd2130; }
+        .btn-success { background-color: #28a745; }
+        .btn-success:hover { background-color: #218838; }
+
+        /* 학생 그리드 모니터링 가상 뷰 */
+        .monitoring-grid {
+            display: table;
+            width: 100%;
+            margin-top: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px dashed #cbd5e1;
+        }
+        .grid-row { display: table-row; }
+        .student-thumb {
+            display: table-cell;
+            background: #e2e8f0;
+            padding: 10px;
+            text-align: center;
+            border: 2px solid #fff;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #475569;
+        }
+        .student-thumb.cheating {
+            background-color: #fee2e2;
+            color: #ef4444;
+            border-color: #fca5a5;
+            animation: blink 1.5s infinite;
+        }
+
+        /* 학생 화면 제어 컴포넌트 요소 */
+        #student-browser-area {
+            width: 100%;
+            height: 350px;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            margin-top: 15px;
+            background-color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .iframe-placeholder { color: #94a3b8; font-style: italic; text-align: center; }
+        #student-iframe { width: 100%; height: 100%; border: none; display: none; }
+
+        /* 강제 화면 잠금 오버레이 시스템 (전체 화면 차단용 막) */
+        #lock-curtain {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            color: #ffffff;
+            border-radius: 11px;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 10000;
+            text-align: center;
+            padding: 20px;
+        }
+        #lock-curtain h3 { color: #f59e0b; font-size: 24px; margin-bottom: 10px; }
+        
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-header">
+        <h1>🖥️ 스마트 클래스룸 화면 통합 제어 시스템</h1>
+        <p>크롬북 & 패드 환경 최적화 인프라 아키텍처 아웃라인 (시뮬레이터)</p>
+    </div>
+
+    <div class="workspace">
+        
+        <div class="panel panel-teacher">
+            <h2>👨‍🏫 교사용 실시간 원격 제어 대시보드</h2>
+            <p style="font-size: 13px; color: #666; margin-top: -8px;">학생들의 브라우저 세션을 물리적으로 구속하고 학습 환경을 일괄 명령합니다.</p>
+            <hr>
+            
+            <div class="control-group">
+                <span class="control-label">⚡ 에듀테크 플랫폼 원격 실행 (주소 푸시)</span>
+                <button onclick="pushPlatform('https://kahoot.it')">🧩 카훗(Kahoot!) 강제 배포</button>
+                <button onclick="pushPlatform('https://padlet.com')">📋 패들렛(Padlet) 강제 배포</button>
+                <button onclick="resetStudentDevice()" class="btn-success">🔄 학생 기기 초기 화면 리셋</button>
+            </div>
+            
+            <hr>
+            
+            <div class="control-group">
+                <span class="control-label">🔒 학생 기기 행동 제어 (권한 장악)</span>
+                <button onclick="triggerLock(true)" class="btn-alert">🛑 [강제] 교사 화면 집중 및 전체 입력 잠금</button>
+                <button onclick="triggerLock(false)">🔓 잠금 해제 및 개별 활동 허용</button>
+            </div>
+            
+            <hr>
+            
+            <div class="control-group">
+                <span class="control-label">📊 실시간 학생 모니터링 현황판 (네트워크 대역폭 최적화 모드: 해상도 400x300, FPS=3 제한)</span>
+                <div class="monitoring-grid">
+                    <div class="grid-row">
+                        <div class="student-thumb" id="thumb-st1">학생 01<br><span style="font-size:10px;font-weight:normal;">대기 중</span></div>
+                        <div class="student-thumb" id="thumb-st2">학생 02<br><span style="font-size:10px;font-weight:normal;">대기 중</span></div>
+                        <div class="student-thumb" id="thumb-st3">학생 03 (나)<br><span id="my-status" style="font-size:10px;font-weight:normal;">대기 중</span></div>
+                        <div class="student-thumb" id="thumb-st4">학생 04<br><span style="font-size:10px;font-weight:normal;">대기 중</span></div>
+                        <div class="student-thumb" id="thumb-st5">학생 05<br><span style="font-size:10px;font-weight:normal;">대기 중</span></div>
+                    </div>
+                </div>
+                <p style="font-size:11px; color:#ef4444; margin-top:5px;">* 오른쪽 학생용 기기 영역에서 다른 인터넷 창이나 바탕화면으로 나가면(이탈 시) '학생 03' 타일에 실시간 빨간색 경고등이 켜집니다.</p>
+            </div>
+        </div>
+
+        <div class="panel panel-student" id="student-window">
+            <h2>🧑‍🎓 학생 단말기 수신 화면 (크롬북 / 패드 브라우저 영역)</h2>
+            <p style="font-size: 13px; color: #666; margin-top: -8px;">기기 고정(App Pinning) 상태로 구동되어 브라우저 밖으로의 이탈이 예방된 상태입니다.</p>
+            <hr>
+            
+            <div id="student-browser-area">
+                <div id="student-msg-box" class="iframe-placeholder">
+                    📌 현재 선생님의 수업 개시 명령을 대기하고 있습니다.<br>
+                    교사가 상단 제어판에서 명령을 내리면 이 브라우저 화면이 강제로 이동되거나 잠깁니다.
+                </div>
+                <iframe id="student-iframe" src=""></iframe>
+            </div>
+
+            <div id="lock-curtain">
+                <h3>⚠️ SCREEN LOCKED BY TEACHER</h3>
+                <p style="font-size: 16px; line-height: 1.6;">
+                    선생님이 화면 제어권을 확보하였습니다.<br>
+                    지금은 패드 조작을 멈추고 교실 앞쪽의 [선생님 화면]을 바라보세요.
+                </p>
+                <div style="margin-top: 20px; background: #1e293b; padding: 15px 40px; border-radius: 6px; border: 1px dashed #475569;">
+                    📺 [실시간 교사 화면 비디오 스트리밍 수신 중...]
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const iframe = document.getElementById('student-iframe');
+        const msgBox = document.getElementById('student-msg-box');
+        const lockCurtain = document.getElementById('lock-curtain');
+        const myThumb = document.getElementById('thumb-st3');
+        const myStatusText = document.getElementById('my-status');
+
+        // 1. 에듀테크 링크 강제 발송 파이프라인
+        function pushPlatform(url) {
+            alert(`[서버 명령 발송] 모든 기기의 세션을 ${url} 주소로 강제 리다이렉트합니다.`);
+            
+            msgBox.style.display = 'none';
+            iframe.style.display = 'block';
+            iframe.src = url;
+            
+            myStatusText.innerText = "활동 참여 중";
+            myThumb.classList.remove('cheating');
+        }
+
+        // 2. 학생 기기 초기 화면 리셋
+        function resetStudentDevice() {
+            iframe.style.display = 'none';
+            iframe.src = '';
+            msgBox.style.display = 'block';
+            myStatusText.innerText = "대기 중";
+            myThumb.classList.remove('cheating');
+        }
+
+        // 3. 강제 화면 차단 오버레이 가동
+        function triggerLock(shouldLock) {
+            if (shouldLock) {
+                alert("[서버 명령 발송] 전체 학생 브라우저 인터페이스를 차단하고 교사 화면 방송을 송출합니다.");
+                lockCurtain.style.display = 'flex';
+                myStatusText.innerText = "화면 잠김";
+            } else {
+                alert("[서버 명령 발송] 학생 단말기 잠금을 해제합니다.");
+                lockCurtain.style.display = 'none';
+                myStatusText.innerText = "대기 중";
+            }
+        }
+
+        // 4. [핵심 기술 우회책] 학생 브라우저 이탈 및 딴짓 감지 센서 (Visibility API)
+        // 실제 수업 시 학생들이 크롬 브라우저를 내리고 딴짓을 하는 순간 교사용 대시보드에 실시간 보고를 올리는 핵심 로직입니다.
+        document.addEventListener("visibilitychange", function() {
+            if (document.hidden) {
+                // 학생이 창을 이탈했을 때 교사 모니터링 보드 즉각 업데이트
+                myThumb.classList.add('cheating');
+                myStatusText.innerText = "🚨 딴짓 감지(이탈)";
+            } else {
+                // 학생이 다시 브라우저 수업 창으로 복귀했을 때
+                myThumb.classList.remove('cheating');
+                myStatusText.innerText = "수업 복귀됨";
+            }
+        });
+    </script>
+</body>
+</html>

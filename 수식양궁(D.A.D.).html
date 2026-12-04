@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>수식양궁 by(D.A.D.)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* -------------------------------------------------------------------------- */
+    /* 타이머 위치: 화면 오른쪽 위에 고정 */
+    /* -------------------------------------------------------------------------- */
+    #timerDisplay {
+        position: fixed; 
+        top: 1rem;       
+        right: 1rem;     
+        z-index: 2000;   
+        background-color: rgba(255, 255, 255, 0.8); 
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    /* -------------------------------------------------------------------------- */
+    /* 과녁 크기 및 링 크기 조정 */
+    /* -------------------------------------------------------------------------- */
+    #targetBoard {
+        width: 400px;
+        height: 400px;
+        max-width: 96vw; 
+        max-height: 96vw;
+    }
+    
+    #targetBoard > div:nth-child(1) { width: 100%; height: 100%; } 
+    #targetBoard > div:nth-child(2) { width: 80%; height: 80%; } 
+    #targetBoard > div:nth-child(3) { width: 60%; height: 60%; } 
+    #targetBoard > div:nth-child(4) { width: 40%; height: 40%; } 
+    #targetBoard > div:nth-child(5) { width: 20%; height: 20%; } 
+
+    #targetBoard > div {
+        position: absolute; 
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 9999px; 
+    }
+
+    body {
+        padding: 0.5rem; 
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    #gameContainer {
+        padding: 0.5rem; 
+        margin-top: 0;
+        transition: transform 0.2s; 
+        width: 100%; 
+    }
+    #targetBoard {
+        margin-top: 0.5rem; 
+    }
+
+    /* -------------------------------------------------------------------------- */
+    /* [수정됨] 세로보기(Portrait) 화면 최적화 */
+    /* -------------------------------------------------------------------------- */
+    @media (orientation: portrait) {
+        #gameContainer {
+            transform: none; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 60px; /* 하단 여백 조정 */
+        }
+
+        /* 과녁은 여전히 크게 유지 */
+        #targetBoard {
+            width: 90vw !important;
+            height: 90vw !important;
+            max-width: none;
+            max-height: none;
+            margin: 0.5rem auto;
+        }
+
+        /* [요청사항 수정] 버튼 패널 크기 축소 (기존 1.2 -> 0.85로 약 70% 수준 적용) */
+        #controlsPanel {
+            transform: scale(0.85); 
+            transform-origin: top center;
+            margin-top: 1rem;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+    }
+
+    /* -------------------------------------------------------------------------- */
+    /* 가로보기(Landscape) 레이아웃 */
+    /* -------------------------------------------------------------------------- */
+    @media screen and (min-width: 768px) and (orientation: landscape) {
+        #gameContainer {
+            flex-direction: row; 
+            align-items: flex-start; 
+            max-width: 1000px;
+            margin-top: 2rem;
+            transform: none; 
+        }
+        #targetBoard {
+            margin-top: 0;
+            margin-right: 2rem; 
+            min-width: 400px;
+            min-height: 400px;
+            max-width: 400px;
+            max-height: 400px;
+        }
+        #controlsPanel {
+            display: flex;
+            flex-direction: column;
+            height: 400px; 
+            justify-content: space-around; 
+            align-items: flex-start;
+            width: 350px; 
+        }
+    }
+
+    /* -------------------------------------------------------------------------- */
+    /* 팝업 모달 스타일 */
+    /* -------------------------------------------------------------------------- */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 2000;
+        display: block; 
+    }
+    
+    .draggable-modal {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        border-radius: 0.5rem;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        cursor: move; 
+        max-width: 90vw;
+    }
+
+    .draggable-modal button, 
+    .draggable-modal input,
+    .draggable-modal select {
+        cursor: pointer; 
+    }
+    
+    .draggable-modal #formulaDisplay {
+        cursor: text;
+    }
+
+    /* -------------------------------------------------------------------------- */
+    /* 계산기 버튼 스타일 */
+    /* -------------------------------------------------------------------------- */
+    .calc-btn {
+        width: 100%;
+        height: 100%;
+        font-weight: bold;
+        border-radius: 0.375rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1); 
+        transition: background-color 0.15s;
+        min-width: 2rem; 
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .calc-btn-xs {
+        padding: 0.2rem; 
+        font-size: 1rem; 
+    }
+    
+    .calc-btn-md {
+        padding: 0.4rem;
+        font-size: 1.125rem; 
+    }
+
+    /* [요청사항 수정] D.A.D. Logo Fixed Position & Scale */
+    #fixedLogo {
+        position: fixed;
+        bottom: 0.5rem; 
+        right: 0.5rem;  
+        z-index: 2000;
+        font-family: Georgia, 'Times New Roman', Times, serif; 
+        /* 로고 크기를 0.6배로 축소 */
+        transform: scale(0.6);
+        transform-origin: bottom right;
+    }
+
+    .signature-container {
+        display: flex; 
+        align-items: center; 
+        color: #DDD; 
+        font-size: 10px; 
+        font-weight: bold;
+    }
+
+    .logo-container {
+        background-color: #000; 
+        border: 1px solid #1a1a1a; 
+        display: inline-flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 0px 3px; 
+        margin-left: 3px; 
+        box-shadow: 0 0 5px rgba(0, 0, 0, 0.7); 
+    }
+
+    .logo-text {
+        font-size: 25px; 
+        font-weight: bold;
+        color: #FFD700; 
+        margin: 0; 
+        line-height: 1; 
+        text-shadow: 
+            0 0 5px #FF00FF, 
+            0 0 10px #FFD700; 
+    }
+
+    .initial {
+        letter-spacing: 8px; 
+        display: inline-block; 
+        margin-right: -8px; 
+    }
+
+    .dot {
+        margin: 0;
+        padding: 0;
+        display: inline-block; 
+        position: relative;
+        top: -3px; 
+        font-size: 20px; 
+        line-height: 1;
+    }
+
+    .sub-text {
+        font-size: 6px; 
+        color: #a8a8a8; 
+        letter-spacing: 1px;
+        margin-top: 1px; 
+        margin-bottom: 0;
+        line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen relative p-4 sm:p-8">
+
+  <div id="timerDisplay" class="text-xl font-bold text-red-600">
+      남은 시간: 무제한
+  </div>
+
+  <div id="gameContainer" class="flex flex-col items-center justify-center mt-4 p-4 w-full">
+
+    <div id="targetBoard" class="relative z-[100] rounded-full flex items-center justify-center mt-6">
+      <div class="absolute rounded-full bg-black z-0"></div> <div class="absolute rounded-full bg-white z-10"></div> <div class="absolute rounded-full bg-blue-500 z-20"></div> <div class="absolute rounded-full bg-red-500 z-30"></div> <div class="absolute rounded-full bg-yellow-400 z-40"></div> </div>
+
+    <div id="controlsPanel" class="flex flex-col items-center mt-6 w-full max-w-sm">
+      
+        <div class="mt-0 flex gap-4">
+            <input type="number" id="num1" class="w-12 h-12 text-center border rounded text-lg font-bold" min="1" max="9" value="1"/>
+            <input type="number" id="num2" class="w-12 h-12 text-center border rounded text-lg font-bold" min="1" max="9" value="2"/>
+            <input type="number" id="num3" class="w-12 h-12 text-center border rounded text-lg font-bold" min="1" max="9" value="3"/>
+            <input type="number" id="num4" class="w-12 h-12 text-center border rounded text-lg font-bold" min="1" max="9" value="4"/>
+        </div>
+    
+        <div id="settingsButtons" class="mt-4 flex flex-wrap gap-4 items-center justify-center">
+            <select id="difficulty" class="border rounded px-3 py-2">
+                <option value="l">하 (사칙연산)</option>
+                <option value="m">중 (제곱 포함)</option>
+                <option value="h">상 (팩토리얼 포함)</option>
+            </select>
+            <select id="timeSetting" class="border rounded px-3 py-2">
+                <option value="0" selected>무제한</option>
+                <option value="30">30초</option>
+                <option value="60">60초</option>
+                <option value="90">90초</option>
+                <option value="120">120초</option>
+                <option value="150">150초</option>
+                <option value="180">180초</option>
+            </select>
+            <select id="numberCountMode" class="border rounded px-3 py-2">
+                <option value="auto">3개/4개 자동</option>
+                <option value="4">반드시 4개 사용</option>
+                <option value="3">반드시 3개 사용</option>
+            </select>
+            <button onclick="generateRandomNumbersOnly()" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded shadow transition duration-150 whitespace-nowrap">
+                랜덤숫자
+            </button>
+            <button onclick="renderTargetBoard()" class="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded shadow transition duration-150 whitespace-nowrap">
+                과녁 새로고침
+            </button>
+            <button onclick="startGame()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded shadow transition duration-150 whitespace-nowrap">
+                게임 시작
+            </button>
+            <button onclick="openRulesModal()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded shadow transition duration-150 whitespace-nowrap">
+                게임 규칙
+            </button>
+        </div>
+    </div>
+  </div>
+
+  <div id="popupModal" class="modal-overlay hidden">
+      <div id="calculatorPopup" class="draggable-modal p-3 w-full max-w-[280px] text-center" onmousedown="startDrag(event, this)">
+          
+          <h3 id="targetInfoDisplay" class="text-xl font-bold mb-3 text-red-600 pointer-events-none"></h3>
+          
+          <div id="formulaDisplay" class="w-full p-3 bg-gray-100 border border-gray-300 rounded text-xl text-left font-mono break-all min-h-[3rem] mb-2 pointer-events-auto"></div>
+          
+          <div id="calculationResult" class="text-2xl font-extrabold text-blue-700 min-h-[2rem] mb-4 pointer-events-none"></div>
+
+          <div class="grid grid-cols-6 gap-2 pointer-events-auto">
+              <div id="numButtons" class="col-span-6 grid grid-cols-4 gap-2 mb-2"></div>
+
+              <button onclick="appendInput('+')" class="calc-btn calc-btn-xs bg-yellow-500 hover:bg-yellow-600 text-white">+</button>
+              <button onclick="appendInput('-')" class="calc-btn calc-btn-xs bg-yellow-500 hover:bg-yellow-600 text-white">-</button>
+              <button onclick="appendInput('*')" class="calc-btn calc-btn-xs bg-yellow-500 hover:bg-yellow-600 text-white">×</button>
+              <button onclick="appendInput('/')" class="calc-btn calc-btn-xs bg-yellow-500 hover:bg-yellow-600 text-white">÷</button>
+              <button onclick="appendInput('(')" class="calc-btn calc-btn-xs bg-gray-300 hover:bg-gray-400 text-gray-800">(</button>
+              <button onclick="appendInput(')')" class="calc-btn calc-btn-xs bg-gray-300 hover:bg-gray-400 text-gray-800">)</button>
+              
+              <button id="calcExpBtn" class="calc-btn calc-btn-xs text-white">^</button>
+              <button id="calcFactBtn" class="calc-btn calc-btn-xs text-white">!</button>
+              
+              <button onclick="backspaceInput()" class="calc-btn calc-btn-xs bg-orange-400 hover:bg-orange-500 text-white">⬅</button>
+
+              <button onclick="clearCalculator()" class="calc-btn calc-btn-md bg-red-500 hover:bg-red-600 text-white col-span-1">C</button>
+              <button onclick="calculateFormula()" class="calc-btn calc-btn-md bg-green-500 hover:bg-green-600 text-white col-span-2">확인</button>
+          </div>
+          
+          <div id="popupActionButtons" class="grid grid-cols-3 gap-3 mt-4 pointer-events-auto">
+              <button onclick="closePopup(true)" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded transition duration-150 flex flex-col justify-center items-center whitespace-nowrap">
+                  <span class="text-xl">⭕</span> 
+                  <span class="text-sm">맞음</span>
+              </button>
+              
+              <button onclick="showExample()" class="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded transition duration-150 whitespace-nowrap">예시</button>
+              
+              <button onclick="closePopup(false)" class="px-4 py-2 bg-gray-400 hover:bg-gray-500 text-white rounded transition duration-150 flex flex-col justify-center items-center whitespace-nowrap">
+                  <span class="text-xl">❌</span>
+                  <span class="text-sm">닫기</span>
+              </button>
+          </div>
+          <div class="mt-2 text-xs text-gray-400 pointer-events-none">창의 빈 공간을 드래그하여 이동하세요</div>
+      </div>
+  </div>
+  
+  <div id="rulesModal" class="modal-overlay hidden">
+      <div id="rulesContent" class="draggable-modal p-6 w-full max-w-lg text-left" onmousedown="startDrag(event, this)">
+          <h3 class="text-2xl font-extrabold mb-4 text-gray-800 border-b pb-2 pointer-events-none">수식 양궁 게임 규칙</h3>
+          
+          <div class="space-y-4 text-sm max-h-[70vh] overflow-y-auto pr-2 pointer-events-auto">
+              <p>이 게임은 <strong>주어진 4개의 숫자</strong>를 <strong>사칙연산(더하기, 빼기, 곱하기, 나누기)</strong> 및 <strong>추가 연산(제곱, 팩토리얼)</strong>을 사용하여 과녁판의 특정 숫자를 만들어내는 게임입니다.</p>
+
+              <h4 class="font-bold text-base text-blue-600 mt-4 border-t pt-2">목표 및 득점</h4>
+              <ul class="list-disc list-inside ml-4 space-y-2">
+                  <li><strong>과녁 숫자:</strong> 클릭하면 목표 숫자가 계산기 팝업에 표시됩니다.</li>
+                  <li><strong>득점:</strong> 과녁 중앙(노란색)에 가까울수록 높은 점수(5점)를 얻습니다.</li>
+                  <li><strong>성공:</strong> 주어진 숫자를 한 번씩만 사용하여 목표 숫자를 <strong>정확히</strong> 만들어내면 성공으로 인정됩니다.</li>
+              </ul>
+              
+              <h4 class="font-bold text-base text-blue-600 mt-4 border-t pt-2">계산 규칙</h4>
+              <ul class="list-disc list-inside ml-4 space-y-2">
+                  <li><strong>숫자 사용:</strong> 입력창의 4개 숫자 중 3개 또는 4개를 한 번씩만 사용해야 합니다.</li>
+                  <li><strong>연산자:</strong>
+                      <ul class="list-circle list-inside ml-4 space-y-1">
+                        <li>하 (L): 사칙연산 (더하기, 빼기, 곱하기, 나누기)만 허용됩니다.</li>
+                        <li>중 (M): 사칙연산과 제곱이 허용됩니다.</li>
+                        <li>상 (H): 사칙연산, 제곱, 팩토리얼이 허용됩니다.</li>
+                      </ul>
+                  </li>
+              </ul>
+              
+              <h4 class="font-bold text-base text-blue-600 mt-4 border-t pt-2">타이머</h4>
+              <p>게임 시작 시 설정된 시간 내에 정답을 맞춰야 합니다.</p>
+          </div>
+          
+          <div class="mt-6 text-center pointer-events-auto">
+              <button onclick="closeRulesModal()" class="px-6 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded shadow transition duration-150 whitespace-nowrap">규칙 닫기</button>
+          </div>
+          <div class="mt-2 text-xs text-gray-400 text-center pointer-events-none">창을 드래그하여 이동할 수 있습니다</div>
+      </div>
+  </div>
+
+  <div id="fixedLogo">
+    <div class="signature-container">
+        by
+        <div class="logo-container">
+            <div class="logo-text">
+                <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+            </div>
+            <div class="sub-text">Desiring Angel Devil</div>
+        </div>
+    </div>
+  </div>
+
+<script>
+let currentTarget = null;
+let timerInterval;
+let timeRemaining = 0; 
+let totalTime = 0;     
+let isPaused = false;
+
+const DECIMAL_EPSILON = 1e-9;
+const DECIMAL_LIMITS = { 'l': 4, 'm': 6, 'h': 10 };
+const MAX_GENERAL_LIMIT = 1e15; 
+
+// 💡 계산기 전용 상태 변수
+let currentFormula = '';
+let availableNumbers = []; 
+let usedNumbers = [];      
+// 백스페이스 구현을 위한 입력 히스토리
+let inputHistory = []; 
+
+// ----------------------------------------------------
+// 드래그 앤 드롭 로직
+// ----------------------------------------------------
+let isDragging = false;
+let currentDragElement = null;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+function startDrag(e, element) {
+    if (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    
+    isDragging = true;
+    currentDragElement = element;
+    
+    const rect = element.getBoundingClientRect();
+    element.style.transform = 'none';
+    element.style.left = `${rect.left}px`;
+    element.style.top = `${rect.top}px`;
+    element.style.position = 'fixed'; 
+
+    dragOffsetX = e.clientX - rect.left;
+    dragOffsetY = e.clientY - rect.top;
+
+    document.addEventListener('mousemove', onDrag);
+    document.addEventListener('mouseup', stopDrag);
+}
+
+function onDrag(e) {
+    if (!isDragging || !currentDragElement) return;
+    
+    e.preventDefault();
+    const x = e.clientX - dragOffsetX;
+    const y = e.clientY - dragOffsetY;
+    
+    currentDragElement.style.left = `${x}px`;
+    currentDragElement.style.top = `${y}px`;
+}
+
+function stopDrag() {
+    isDragging = false;
+    currentDragElement = null;
+    document.removeEventListener('mousemove', onDrag);
+    document.removeEventListener('mouseup', stopDrag);
+}
+
+// ----------------------------------------------------
+// 수학 연산 도우미 함수 
+// ----------------------------------------------------
+
+function factorial(n) {
+    n = Math.round(n);
+    if (n < 0) return 1; 
+    if (n > 20) return Infinity; 
+    if (n === 0 || n === 1) return 1;
+    let result = 1;
+    for (let i = 2; i <= n; i++) {
+        result *= i;
+    }
+    return result;
+}
+
+function operate(n1, n2, op) {
+    const difficulty = document.getElementById("difficulty").value;
+    let result;
+    
+    switch (op) {
+        case '+': result = n1 + n2; break;
+        case '-': result = n1 - n2; break;
+        case '×': result = n1 * n2; break;
+        case '÷': 
+            if (n2 === 0) return { value: n1, success: false }; 
+            result = n1 / n2;
+            break;
+        case '^': 
+            if (n1 > 20 && n2 > 1 || n2 > 10) return { value: n1, success: false };
+            result = Math.pow(n1, n2);
+            break;
+        default: result = n1;
+    }
+
+    if (!isFinite(result) || Math.abs(result) > MAX_GENERAL_LIMIT) { 
+        return { value: n1, success: false }; 
+    }
+
+    if (result % 1 !== 0) {
+        const resultString = result.toString();
+        const decimalPart = resultString.includes('.') ? resultString.split('.')[1] : '';
+        
+        if (difficulty === 'l' && decimalPart.length > 2) {
+             return { value: n1, success: false }; 
+        }
+
+        if (decimalPart.length > 5) {
+             return { value: n1, success: false }; 
+        }
+    }
+    
+    return { value: result, success: true };
+}
+
+// ----------------------------------------------------
+// 타이머 및 기본 동작 함수 
+// ----------------------------------------------------
+
+function updateTimerDisplay() {
+  const display = document.getElementById("timerDisplay");
+  display.innerText = totalTime === 0 ? "남은 시간: 무제한" : `남은 시간: ${timeRemaining}초`;
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timeRemaining = totalTime;
+  isPaused = false;
+  updateTimerDisplay();
+
+  if (totalTime === 0) return;
+
+  timerInterval = setInterval(() => {
+    if (!isPaused) {
+      timeRemaining--;
+      updateTimerDisplay();
+      if (timeRemaining <= 0) {
+        clearInterval(timerInterval);
+        alert("⛔ 시간이 다 되었습니다!");
+      }
+    }
+  }, 1000);
+}
+
+function pauseTimer() {
+  isPaused = true;
+}
+
+function resumeTimer() {
+  isPaused = false;
+}
+
+function resetTimer() {
+  timeRemaining = totalTime;
+  startTimer();
+}
+
+function startGame() {
+  totalTime = parseInt(document.getElementById("timeSetting").value);
+  renderTargetBoard();
+  if (totalTime > 0) {
+      startTimer();
+  } else {
+      clearInterval(timerInterval);
+      updateTimerDisplay();
+  }
+}
+
+function generateRandomNumbersOnly() {
+  const nums = [];
+  while (nums.length < 4) {
+    const n = Math.floor(Math.random() * 9) + 1;
+    if (!nums.includes(n)) nums.push(n);
+  }
+  const inputs = [document.getElementById("num1"), document.getElementById("num2"), document.getElementById("num3"), document.getElementById("num4")];
+  inputs.forEach((el, i) => el.value = nums[i]);
+}
+
+// ----------------------------------------------------
+// 타겟 넘버 생성 및 수식 조합 함수
+// ----------------------------------------------------
+
+function getMaxTargetValue(difficulty, score) {
+    if (difficulty === 'l') { 
+        if (score === 5) return 1e5; 
+        if (score === 4) return 1e4; 
+        if (score === 3) return 1e3; 
+        if (score === 2) return 1e2; 
+        if (score === 1) return 1e1; 
+    } else if (difficulty === 'm') { 
+        if (score === 5) return 1e7;  
+        if (score === 4) return 1e5;  
+        if (score === 3) return 1e3;  
+        if (score === 2) return 1e3;  
+        if (score === 1) return 1e2;  
+    } else if (difficulty === 'h') { 
+        if (score === 5) return 1e12; 
+        if (score === 4) return 1e6;  
+        if (score === 3) return 1e4;  
+        if (score === 2) return 1e3;  
+        if (score === 1) return 1e2;  
+    }
+    return 1e1; 
+}
+
+function generateFormulaByCondition(condition, nums) {
+    let value = nums[0];
+    let formula = `${nums[0]}`;
+    
+    const baseOps = ['+', '-', '×', '÷'];
+    let ops = baseOps;
+    
+    if (condition.includes('m') || condition.includes('h')) {
+        ops = baseOps.concat(['^']); 
+    }
+    
+    if (condition.includes('h') && Math.random() < 0.3) {
+        const factResult = factorial(nums[0]);
+        if (isFinite(factResult)) {
+            value = factResult;
+            formula = `${nums[0]}!`;
+        }
+    }
+    
+    for (let i = 1; i < nums.length; i++) {
+        const nextNum = nums[i];
+        
+        let attempts = 0;
+        const MAX_OP_ATTEMPTS = 5;
+        let success = false;
+        
+        while (!success && attempts < MAX_OP_ATTEMPTS) {
+            attempts++;
+
+            const op = ops[Math.floor(Math.random() * ops.length)];
+            
+            let modifiedNextNum = nextNum;
+            let nextNumFormula = `${nextNum}`;
+            
+            if (condition.includes('h') && Math.random() < 0.2) {
+                const factResult = factorial(nextNum);
+                if (isFinite(factResult)) {
+                    modifiedNextNum = factResult;
+                    nextNumFormula = `${nextNum}!`;
+                }
+            }
+
+            const opResult = operate(value, modifiedNextNum, op);
+
+            if (opResult.success) {
+                value = opResult.value;
+                formula = `(${formula} ${op} ${nextNumFormula})`;
+                success = true;
+            }
+        }
+        
+        if (!success) {
+            return { value: value, formula: formula, fullSuccess: false };
+        }
+    }
+    
+    if (formula.startsWith('(') && formula.endsWith(')')) {
+        formula = formula.slice(1, -1);
+    }
+    
+    return { value: value, formula: formula, fullSuccess: true };
+}
+
+function generateTargetValue(score) {
+  const difficulty = document.getElementById("difficulty").value;
+  const numberCountMode = document.getElementById("numberCountMode").value;
+  
+  const allNums = [
+    parseInt(document.getElementById("num1").value),
+    parseInt(document.getElementById("num2").value),
+    parseInt(document.getElementById("num3").value),
+    parseInt(document.getElementById("num4").value)
+  ].filter(n => !isNaN(n));
+
+  if (allNums.length < 4) {
+      return { value: 10, formula: "입력 숫자 부족", fullSuccess: false };
+  }
+  
+  let numToUse;
+  if (numberCountMode === '4') {
+      numToUse = 4;
+  } else if (numberCountMode === '3') {
+      numToUse = 3;
+  } else { 
+      const useFourNumbers = Math.random() < 0.7; 
+      numToUse = useFourNumbers ? 4 : 3;
+  }
+  
+  const condition = `${numToUse}${difficulty}`;
+  let chosenNums = allNums.sort(() => 0.5 - Math.random()).slice(0, numToUse);
+  
+  let result;
+  let formulaAttempts = 0;
+  const MAX_FORMULA_ATTEMPTS = 50; 
+  const maxLimit = getMaxTargetValue(difficulty, score);
+
+  do {
+    result = generateFormulaByCondition(condition, chosenNums);
+    if (result.fullSuccess && Math.abs(result.value) < maxLimit) {
+        break; 
+    }
+    chosenNums = allNums.sort(() => 0.5 - Math.random()).slice(0, numToUse);
+    formulaAttempts++;
+    if (formulaAttempts > MAX_FORMULA_ATTEMPTS) {
+        result = { value: 0.001, formula: `(FAILED)`, fullSuccess: false };
+        break; 
+    }
+  } while (true); 
+  
+  return result;
+}
+
+function tryToReachTarget(targetValue, allNums, difficulty, numberCountMode) {
+    const MAX_SOLVE_ATTEMPTS = 5000;
+    for (let i = 0; i < MAX_SOLVE_ATTEMPTS; i++) {
+        let numToUse;
+        if (numberCountMode === '4' || numberCountMode === '3') {
+            numToUse = parseInt(numberCountMode);
+        } else {
+            numToUse = Math.random() < 0.7 ? 4 : 3;
+        }
+
+        const condition = `${numToUse}${difficulty}`;
+        let chosenNums = allNums.slice().sort(() => 0.5 - Math.random()).slice(0, numToUse);
+
+        const result = generateFormulaByCondition(condition, chosenNums);
+        
+        if (result.fullSuccess && Math.abs(result.value - targetValue) < DECIMAL_EPSILON) {
+            const usedNumbersStr = chosenNums.join(', ');
+            return { formula: result.formula, numbers: usedNumbersStr, fullSuccess: true };
+        }
+    }
+    return { formula: null, numbers: null, fullSuccess: false }; 
+}
+
+// ----------------------------------------------------
+// 과녁 렌더링 및 팝업 함수
+// ----------------------------------------------------
+
+function renderTargetBoard() {
+  const board = document.getElementById("targetBoard");
+  board.querySelectorAll(".target-number").forEach(el => el.remove());
+  
+  const fullInputNumbers = [
+    document.getElementById("num1").value,
+    document.getElementById("num2").value,
+    document.getElementById("num3").value,
+    document.getElementById("num4").value
+  ].join(', ');
+
+  const boardSize = board.offsetWidth; 
+  const totalRadius = boardSize / 2;
+  const center = totalRadius;
+  const bandWidth = totalRadius / 5; 
+
+  const placementRadii = {
+    5: bandWidth / 2,     
+    4: bandWidth * 1.5,   
+    3: bandWidth * 2.5,   
+    2: bandWidth * 3.5,   
+    1: bandWidth * 4.5,   
+  };
+
+  const difficulty = document.getElementById("difficulty").value;
+  const decimalLimit = DECIMAL_LIMITS[difficulty];
+  const ringCounts = { 5: 1, 4: 3, 3: 6, 2: 10, 1: 16 };
+  const targetsNeeded = 36;
+  
+  const allTargets = [];
+  const uniqueTargets = new Set();
+  const MAX_GENERATION_ATTEMPTS = 1000; 
+  
+  let totalAttempts = 0;
+  
+  while (allTargets.length < targetsNeeded && totalAttempts < MAX_GENERATION_ATTEMPTS) {
+    totalAttempts++;
+    let score;
+    let countSoFar = 0;
+    
+    for (const s of [5, 4, 3, 2, 1]) {
+        countSoFar += ringCounts[s];
+        if (allTargets.length < countSoFar) {
+            score = s;
+            break;
+        }
+    }
+    
+    let targetData;
+    let value;
+    let attempts = 0;
+    
+    do {
+        targetData = generateTargetValue(score); 
+        value = targetData.value;
+        attempts++;
+        if (targetData.fullSuccess === false) continue; 
+        
+        const isDecimal = (Math.abs(value % 1) > DECIMAL_EPSILON);
+        const currentDecimalCount = allTargets.filter(t => (Math.abs(t.value % 1) > DECIMAL_EPSILON)).length;
+        const nextDecimalCount = currentDecimalCount + (isDecimal ? 1 : 0);
+        
+        if (isDecimal && nextDecimalCount > decimalLimit) continue; 
+        if (uniqueTargets.has(value)) continue; 
+        
+        break; 
+
+    } while (attempts < 50); 
+    
+    if (targetData.fullSuccess && !uniqueTargets.has(value)) {
+        uniqueTargets.add(value);
+        allTargets.push({
+            value: value,
+            formula: targetData.formula,
+            fullSuccess: targetData.fullSuccess,
+            score: score, 
+        });
+    }
+  }
+
+  let maxAbsValue = -Infinity;
+  let maxAbsValueIndex = -1;
+
+  allTargets.forEach((target, index) => {
+    const absValue = Math.abs(target.value);
+    if (absValue > maxAbsValue) {
+        maxAbsValue = absValue;
+        maxAbsValueIndex = index;
+    }
+  });
+
+  const target5PointIndex = allTargets.findIndex(t => t.score === 5); 
+
+  if (maxAbsValueIndex !== target5PointIndex && maxAbsValueIndex !== -1 && target5PointIndex !== -1) {
+    const originalMaxScore = allTargets[maxAbsValueIndex].score; 
+    const tempTarget = allTargets[target5PointIndex]; 
+    allTargets[target5PointIndex] = allTargets[maxAbsValueIndex]; 
+    allTargets[maxAbsValueIndex] = tempTarget; 
+    allTargets[target5PointIndex].score = 5; 
+    allTargets[maxAbsValueIndex].score = originalMaxScore; 
+  } else if (target5PointIndex !== -1) {
+    allTargets[target5PointIndex].score = 5;
+  }
+  
+  const targetsByScore = { 5: [], 4: [], 3: [], 2: [], 1: [] };
+  allTargets.forEach(t => targetsByScore[t.score].push(t));
+
+  for (let score = 5; score >= 1; score--) {
+    const targetsInRing = targetsByScore[score];
+    const count = targetsInRing.length;
+    const radius = placementRadii[score]; 
+    const textColor = (score === 1 || score === 4 || score === 3) ? "white" : "black"; 
+
+    for (let i = 0; i < count; i++) {
+        const targetData = targetsInRing[i];
+        let x, y;
+        
+        if (score === 5 && i === 0) {
+            x = center;
+            y = center;
+        } else {
+            const angle = (2 * Math.PI / count) * i;
+            x = center + radius * Math.cos(angle);
+            y = center + radius * Math.sin(angle);
+        }
+
+        const target = document.createElement("div");
+        target.className = `
+            target-number absolute w-10 h-10 rounded-full
+            flex items-center justify-center cursor-pointer
+            bg-transparent font-bold text-sm z-[999] transition duration-150
+            transform -translate-x-1/2 -translate-y-1/2
+        `;
+        target.style.left = `${x}px`;
+        target.style.top = `${y}px`;
+        target.style.color = textColor; 
+        
+        let displayValue = targetData.value;
+        if (Math.abs(displayValue % 1) > DECIMAL_EPSILON) {
+            displayValue = displayValue.toFixed(5).replace(/\.?0+$/, ''); 
+        } else {
+            displayValue = Math.round(displayValue);
+        }
+        target.textContent = displayValue;
+        
+        target.dataset.score = score;
+        target.dataset.formula = targetData.formula; 
+        target.dataset.fullSuccess = targetData.fullSuccess; 
+        target.dataset.originalInputs = fullInputNumbers; 
+
+        target.onclick = () => {
+            pauseTimer();
+            currentTarget = target;
+            renderCalculatorInPopup(); 
+        };
+        board.appendChild(target);
+    }
+  }
+}
+
+function resetPopupPosition(modalId) {
+    const modal = document.querySelector(`#${modalId} .draggable-modal`);
+    if (modal) {
+        modal.style.top = '50%';
+        modal.style.left = '50%';
+        modal.style.transform = 'translate(-50%, -50%)';
+        modal.style.position = 'fixed';
+    }
+}
+
+function closePopup(wasCorrect) {
+    document.getElementById("popupModal").classList.add("hidden");
+    
+    const targetDisplay = document.getElementById("targetInfoDisplay");
+    targetDisplay.classList.remove('text-green-600');
+    targetDisplay.classList.add('text-red-600');
+
+    if (wasCorrect) {
+        if (currentTarget) {
+            currentTarget.classList.add("border-2", "border-green-500", "ring-4", "ring-green-500/50"); 
+            currentTarget.onclick = null; 
+        }
+        if (totalTime !== 0) resetTimer(); 
+    } else {
+        if (totalTime !== 0) resumeTimer(); 
+    }
+    currentTarget = null;
+    resetPopupActionButtons();
+}
+
+function resetPopupActionButtons() {
+    const actionButtons = document.getElementById('popupActionButtons');
+    actionButtons.innerHTML = `
+        <button onclick="closePopup(true)" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded transition duration-150 flex flex-col justify-center items-center whitespace-nowrap">
+            <span class="text-xl">⭕</span> 
+            <span class="text-sm">맞음</span>
+        </button>
+
+        <button onclick="showExample()" class="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded transition duration-150 whitespace-nowrap">예시</button>
+        
+        <button onclick="closePopup(false)" class="px-4 py-2 bg-gray-400 hover:bg-gray-500 text-white rounded transition duration-150 flex flex-col justify-center items-center whitespace-nowrap">
+            <span class="text-xl">❌</span>
+            <span class="text-sm">닫기</span>
+        </button>
+    `;
+}
+
+function openRulesModal() {
+    pauseTimer(); 
+    resetPopupPosition('rulesModal'); 
+    document.getElementById("rulesModal").classList.remove("hidden");
+}
+
+function closeRulesModal() {
+    document.getElementById("rulesModal").classList.add("hidden");
+    if (totalTime !== 0 && document.getElementById("popupModal").classList.contains("hidden")) {
+        resumeTimer();
+    }
+}
+
+function showExample() {
+  if (!currentTarget) {
+    alert("먼저 과녁의 숫자를 클릭해야 예시를 볼 수 있습니다.");
+    return;
+  }
+  const targetValueStr = currentTarget.textContent;
+  const targetValue = parseFloat(targetValueStr);
+  const difficulty = document.getElementById("difficulty").value;
+  const numberCountMode = document.getElementById("numberCountMode").value;
+  
+  const currentInputValues = [
+    parseInt(document.getElementById("num1").value),
+    parseInt(document.getElementById("num2").value),
+    parseInt(document.getElementById("num3").value),
+    parseInt(document.getElementById("num4").value)
+  ].filter(n => !isNaN(n));
+  
+  const currentInputNumbersStr = currentInputValues.join(', ');
+  let formulaToShow = currentTarget.dataset.formula;
+  let numbersToShow = currentInputNumbersStr; 
+  let title;
+  let warningMessage;
+  
+  if (currentInputValues.length === 4) {
+    const solveAttempt = tryToReachTarget(targetValue, currentInputValues, difficulty, numberCountMode);
+    
+    if (solveAttempt.fullSuccess) {
+        formulaToShow = solveAttempt.formula;
+        title = "힌트 (성공)";
+        warningMessage = '현재 입력된 숫자로 가능한 조합입니다.';
+    } else {
+        formulaToShow = currentTarget.dataset.formula; 
+        title = "힌트 (현재 숫자로 불가)";
+        warningMessage = '현재 숫자로 조합을 찾지 못해, 원래 과녁 생성 시 수식을 보여줍니다.';
+    }
+  } else {
+      title = "오류";
+      warningMessage = "숫자 4개를 모두 입력하세요.";
+      formulaToShow = "조합 불가";
+  }
+
+  alert(`${title}\n\n생성 수식:\n${formulaToShow} = ${targetValueStr}\n\n${warningMessage}`);
+}
+
+// ----------------------------------------------------
+// 수식 계산기 관련 함수 
+// ----------------------------------------------------
+
+function clearCalculator() {
+    currentFormula = '';
+    usedNumbers = [];
+    inputHistory = []; 
+    document.getElementById('formulaDisplay').innerText = currentFormula;
+    document.getElementById('calculationResult').innerText = '';
+    document.querySelectorAll('#numButtons button').forEach(btn => btn.disabled = false);
+}
+
+function backspaceInput() {
+    if (inputHistory.length === 0) return;
+    
+    const lastEntry = inputHistory.pop();
+    currentFormula = inputHistory.map(entry => entry.char).join('');
+    
+    if (lastEntry.idx !== -1) {
+        usedNumbers = usedNumbers.filter(idx => idx !== lastEntry.idx);
+        
+        const btn = document.querySelector(`#numButtons button[data-index='${lastEntry.idx}']`);
+        if (btn) btn.disabled = false;
+    }
+    
+    document.getElementById('formulaDisplay').innerText = currentFormula;
+    document.getElementById('calculationResult').innerText = '';
+    resetPopupActionButtons();
+}
+
+function appendInput(value, index = -1) {
+    if (index !== -1) {
+        if (usedNumbers.includes(index)) return; 
+        
+        inputHistory.push({ char: value, idx: index });
+        usedNumbers.push(index);
+        document.querySelector(`#numButtons button[data-index='${index}']`).disabled = true;
+
+        currentFormula += value;
+    } else {
+        if (value === '!') {
+            const lastChar = currentFormula.slice(-1);
+            if (!lastChar || !/^[0-9)]$/.test(lastChar)) return;
+        }
+        
+        inputHistory.push({ char: value, idx: -1 });
+        currentFormula += value;
+    }
+
+    document.getElementById('formulaDisplay').innerText = currentFormula;
+    document.getElementById('calculationResult').innerText = '';
+    resetPopupActionButtons();
+}
+
+function renderNumberButtons() {
+    availableNumbers = [
+        document.getElementById("num1").value,
+        document.getElementById("num2").value,
+        document.getElementById("num3").value,
+        document.getElementById("num4").value
+    ];
+    const container = document.getElementById('numButtons');
+    container.innerHTML = ''; 
+
+    availableNumbers.forEach((num, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        const isUsed = usedNumbers.includes(index); 
+        button.className = `calc-btn calc-btn-xs ${isUsed ? 'bg-gray-400 text-gray-700' : 'bg-gray-600 hover:bg-gray-700 text-white'}`;
+        button.textContent = num;
+        button.dataset.index = index;
+        button.disabled = isUsed;
+        button.onclick = () => appendInput(num, index);
+        container.appendChild(button);
+    });
+}
+
+function updateOperatorButtonState(difficulty) {
+    const expBtn = document.getElementById('calcExpBtn');
+    const factBtn = document.getElementById('calcFactBtn');
+    
+    const YELLOW_CLASSES = 'bg-yellow-500 hover:bg-yellow-600';
+    const DISABLED_CLASSES = 'bg-gray-400 text-gray-700 hover:bg-gray-400';
+    
+    function toggleBtnState(btn, enable, operatorChar) {
+        btn.disabled = !enable;
+        let currentClasses = btn.className.split(' ').filter(cls => !YELLOW_CLASSES.includes(cls) && !DISABLED_CLASSES.includes(cls)).join(' ');
+
+        if (enable) {
+            btn.className = currentClasses + ' ' + YELLOW_CLASSES;
+            btn.onclick = () => appendInput(operatorChar);
+        } else {
+            btn.className = currentClasses + ' ' + DISABLED_CLASSES;
+            const difficultyMap = {'l': '하', 'm': '중', 'h': '상'};
+            const difficultyName = difficultyMap[difficulty] || difficulty;
+            btn.onclick = () => { alert(`현재 난이도('${difficultyName}')에서는 '${operatorChar}' 사용 불가`); };                   
+        }
+    }
+
+    if (difficulty === 'l') { 
+        toggleBtnState(expBtn, false, '^');
+        toggleBtnState(factBtn, false, '!');
+    } else if (difficulty === 'm') { 
+        toggleBtnState(expBtn, true, '^');
+        toggleBtnState(factBtn, false, '!');
+    } else if (difficulty === 'h') { 
+        toggleBtnState(expBtn, true, '^');
+        toggleBtnState(factBtn, true, '!');
+    }
+}
+
+function renderCalculatorInPopup() {
+    if (!currentTarget) return;
+
+    const targetValue = currentTarget.textContent;
+    const targetScore = currentTarget.dataset.score;
+    const difficulty = document.getElementById("difficulty").value;
+
+    document.getElementById("targetInfoDisplay").innerText = `🎯 목표 숫자: ${targetValue} (${targetScore}점)`;
+    
+    resetPopupPosition('popupModal'); 
+    renderNumberButtons(); 
+    clearCalculator();     
+    updateOperatorButtonState(difficulty);
+    resetPopupActionButtons();
+
+    document.getElementById("popupModal").classList.remove("hidden");
+}
+
+function calculateFormula() {
+    const resultDisplay = document.getElementById('calculationResult');
+    const targetDisplay = document.getElementById("targetInfoDisplay");
+
+    if (!currentFormula.trim()) {
+        resultDisplay.innerText = "수식을 입력해주세요.";
+        return;
+    }
+    
+    let evalFormula = currentFormula.replace(/×/g, '*')
+                                   .replace(/÷/g, '/')
+                                   .replace(/\^/g, '**'); 
+    
+    evalFormula = evalFormula.replace(/(\d+)\!/g, 'factorial($1)').replace(/\)((?:\s)*)!/g, '))!').replace(/\)!/g, ')!').replace(/([^\d!])!/g, '$1!').replace(/(\)|\d) *!/g, 'factorial($1)');
+
+    const allowedChars = /^[0-9\s\+\-\*\/\(\)\!,\.\*\&^a-z]*$/i; 
+    let formulaToCheck = evalFormula.replace(/factorial\(\s*(\d+)\s*\)/g, '1');
+    formulaToCheck = formulaToCheck.replace(/\*\*/g, '1'); 
+
+    if (!allowedChars.test(formulaToCheck)) {
+        resultDisplay.innerText = "❌ 안전하지 않은 문자";
+        return;
+    }
+
+    try {
+        let finalResult = eval(evalFormula);
+        
+        if (!isFinite(finalResult)) {
+            resultDisplay.innerText = "❌ 계산 오류";
+            targetDisplay.classList.remove('text-green-600');
+            targetDisplay.classList.add('text-red-600');
+            return;
+        }
+
+        if (Math.abs(finalResult % 1) > DECIMAL_EPSILON) {
+            finalResult = parseFloat(finalResult.toFixed(5));
+        } else {
+            finalResult = Math.round(finalResult);
+        }
+        
+        const targetValue = parseFloat(currentTarget.textContent);
+        
+        if (Math.abs(finalResult - targetValue) < DECIMAL_EPSILON) {
+            resultDisplay.innerText = `✅ 정답: ${finalResult}`;
+            targetDisplay.classList.remove('text-red-600');
+            targetDisplay.classList.add('text-green-600');
+            setTimeout(() => closePopup(true), 500); 
+        } else {
+            resultDisplay.innerText = `❌ 오답: ${finalResult}`;
+            targetDisplay.classList.remove('text-green-600');
+            targetDisplay.classList.add('text-red-600');
+        }
+    } catch (e) {
+        resultDisplay.innerText = "❌ 수식 오류";
+        targetDisplay.classList.remove('text-green-600');
+        targetDisplay.classList.add('text-red-600');
+    }
+}
+
+window.onload = () => {
+  generateRandomNumbersOnly(); 
+  renderTargetBoard(); 
+  totalTime = parseInt(document.getElementById("timeSetting").value);
+  updateTimerDisplay(); 
+};
+</script>
+</body>
+</html>

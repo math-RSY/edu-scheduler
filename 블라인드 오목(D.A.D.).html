@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>블라인드 오목 by(D.A.D.)</title>
+    <style>
+        :root {
+            --board-size: 15;
+            --cell-size: 28px;
+            --padding: 35px;
+            --modal-accent: #FFD700;
+            --final-color: #34d399;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 10vh;
+            margin: 0;
+            padding: 10px 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            overflow-x: hidden;
+            position: relative; 
+        }
+
+        /* 모드 선택 및 기본 정보 스타일 */
+        #mode-selection {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); display: flex; justify-content: center;
+            align-items: center; z-index: 100;
+        }
+        .selection-box { 
+            background: white; 
+            padding: 30px; 
+            border-radius: 10px; 
+            text-align: center; 
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5); 
+        }
+        .selection-box h2 { 
+            margin-bottom: 20px; 
+            color: #333; 
+        }
+        .selection-box button { 
+            padding: 12px 25px; 
+            margin: 0 10px; 
+            font-size: 1.1em; 
+            cursor: pointer; 
+            border: none; 
+            border-radius: 5px; 
+            transition: background-color 0.3s;
+            width: 180px; 
+        }
+        #human-vs-human { background-color: #4CAF50; color: white; }
+        #human-vs-computer { background-color: #008CBA; color: white; }
+        #human-vs-human:hover { background-color: #45a049; }
+        #human-vs-computer:hover { background-color: #007bb5; }
+        
+        /* 제목 및 상태 스타일 */
+        h1 { color: #333; margin-bottom: 10px; font-size: 1.5em; }
+        #status { font-size: 1.1em; margin-bottom: 10px; font-weight: bold; }
+
+        /* 마지막 수 표시 컨테이너 스타일 */
+        #coordinate { 
+            margin-bottom: 10px; 
+            font-size: 1.5em; 
+            color: #333; 
+            font-weight: normal;
+            height: 40px; 
+        }
+        
+        /* 좌표 부분만 크게 강조하는 클래스 */
+        .highlight-coord {
+            font-size: 2.2em; 
+            color: #d32f2f; 
+            font-weight: bold;
+        }
+        
+        #board-container { 
+            position: relative; 
+            background-color: #e5b95f; 
+            padding: var(--padding); 
+            border: 4px solid #6d4c41; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); 
+            max-width: 95vw; 
+            margin: 0 auto;
+            display: none; 
+        }
+
+        #board { display: grid; grid-template-columns: repeat(calc(var(--board-size) - 1), var(--cell-size)); grid-template-rows: repeat(calc(var(--board-size) - 1), var(--cell-size)); border: 1px solid #6d4c41; }
+        .line { width: var(--cell-size); height: var(--cell-size); border-right: 1px solid #6d4c41; border-bottom: 1px solid #6d4c41; position: relative; }
+        .stone-spot { position: absolute; width: var(--cell-size); height: var(--cell-size); cursor: pointer; z-index: 10; }
+        .stone { width: calc(var(--cell-size) * 0.9); height: calc(var(--cell-size) * 0.9); border-radius: 50%; position: absolute; top: calc(var(--cell-size) * 0.05); left: calc(var(--cell-size) * 0.05); z-index: 20; pointer-events: none; display: flex; justify-content: center; align-items: center; font-size: calc(var(--cell-size) * 0.3); font-weight: bold; }
+        .black { background-color: black; color: white; }
+        .white { background-color: white; border: 1px solid #ccc; color: black; }
+        
+        /* 좌표 레이블 스타일 */
+        .coordinate-label { 
+            position: absolute; 
+            font-size: 1.2em; 
+            color: #333; 
+            z-index: 5; 
+            text-align: center; 
+            font-weight: 900; 
+        }
+        .col-label { 
+            top: calc(var(--padding) * 0.3 - var(--cell-size) / 2); 
+            width: var(--cell-size); 
+            left: calc(var(--padding) - var(--cell-size) / 2); 
+        }
+        .row-label { 
+            left: calc(var(--padding) * 0.3 - var(--cell-size) / 2); 
+            height: var(--cell-size); 
+            top: calc(var(--padding) - var(--cell-size) / 2); 
+            line-height: var(--cell-size); 
+        }
+        
+        /* 버튼 컨테이너: 중앙 정렬 해제 및 50px 여백 적용 */
+        #button-container {
+            display: flex;
+            gap: 15px;
+            width: 100%; 
+            max-width: 470px; 
+            margin-top: 20px;
+            margin-left: 50px; 
+        }
+
+        /* 버튼 글씨 두 줄 고정 및 최소 너비 설정 */
+        #button-container button {
+            min-width: 120px; 
+            text-align: center;
+            padding: 10px 15px;
+            font-size: 1em;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px; 
+            transition: background-color 0.3s;
+        }
+
+        #showRulesButton { background-color: #2563eb; color: white; order: -1; }
+        #showRulesButton:hover { background-color: #1e51c4; }
+
+        #resetButton { background-color: #4CAF50; color: white; }
+        #resetButton:hover { background-color: #45a049; }
+
+        #undoButton { background-color: #f44336; color: white; }
+        #undoButton:hover:not(:disabled) { background-color: #da190b; }
+        #undoButton:disabled { background-color: #cccccc; cursor: not-allowed; }
+        
+        /* 💡 로고 컨테이너 스타일 */
+        #logo-wrapper {
+            position: fixed;
+            bottom: 15px;
+            right: 15px;
+            z-index: 5000; 
+            pointer-events: none; 
+        }
+        
+        /* 원본 로고.html의 스타일을 반영 (크기만 축소) */
+        .signature-container {
+            display: flex; 
+            align-items: center; 
+            color: #DDD; 
+            font-size: 14px; 
+            font-weight: bold;
+            pointer-events: auto; 
+            font-family: Georgia, 'Times New Roman', Times, serif; 
+        }
+
+        .logo-container {
+            background-color: #000; 
+            border: 1px solid #1a1a1a; 
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 5px; 
+            margin-left: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+        }
+        
+        .main-text {
+            font-size: 26px; 
+            color: #FFD700;
+            text-shadow: 
+                0 0 7px #FF00FF, 
+                0 0 15px #FFD700; 
+        }
+        
+        .initial {
+            letter-spacing: 12px; 
+            display: inline-block; 
+            margin-right: -13px; 
+        }
+        
+        .dot {
+            margin: 0;
+            padding: 0;
+            display: inline-block; 
+            position: relative;
+            top: 0; 
+            font-size: 30px; 
+            line-height: 1;
+        }
+
+        .sub-text {
+            font-size: 6px; 
+            color: #a8a8a8; 
+            letter-spacing: 1px;
+            margin-top: 2px; 
+            margin-bottom: 0;
+            line-height: 1;
+        }
+
+        /* 규칙 팝업창 스타일 */
+        .rule-popup {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0, 0, 0, 0.95); display: flex;
+            justify-content: center; align-items: center; z-index: 10000; 
+            color: #ddd; visibility: hidden; opacity: 0;
+            transition: opacity 0.3s; cursor: pointer; 
+        }
+        .rule-popup.visible { visibility: visible; opacity: 1; }
+        .rule-content {
+            background-color: #333; border: 5px solid var(--modal-accent);
+            padding: 25px 35px; border-radius: 10px; max-width: 500px;
+            max-height: 90vh; overflow-y: auto; box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            font-size: 14px; line-height: 1.6; cursor: default; 
+        }
+        /* 💡 수정: 상단 규칙 2px 확대 (기존 14px -> 16px) */
+        #blind-rule-text {
+            font-size: 16px; 
+            font-weight: bold;
+        }
+        .close-hint { margin-top: 20px; text-align: center; font-size: 12px; color: #a8a8a8; }
+
+    </style>
+</head>
+<body>
+    
+    <div id="mode-selection">
+        <div class="selection-box">
+            <h2>게임 모드를 선택하세요</h2>
+            <button id="human-vs-human" onclick="startGame(false)">🧑‍🤝‍🧑 인간 대 인간</button>
+            <button id="human-vs-computer" onclick="startGame(true)">🤖 인간 대 컴퓨터</button>
+        </div>
+    </div>
+    
+    <h1>블라인드 오목</h1>
+    <div id="status"></div>
+    <div id="coordinate"></div>
+    <div id="board-container">
+        </div>
+    
+    <div id="button-container">
+        <button id="showRulesButton">📜 규칙 보기</button> 
+        
+        <button id="undoButton" onclick="undoMove()" disabled>⏮️ 무르기<br>(5회 제한)</button>
+        <button id="resetButton" onclick="resetGame()">게임 다시 시작</button>
+    </div>
+
+    <div id="logo-wrapper">
+        <div class="signature-container">
+            by
+            <div class="logo-container">
+                <div class="main-text">
+                    <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial">D</span><span class="dot">.</span>
+                </div>
+                <div class="sub-text">Desiring Angel Devil</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="rulesModal" class="rule-popup">
+        <div class="rule-content">
+            <h2>블라인드 오목 규칙</h2>
+            <p id="blind-rule-text">
+                선수들은 바둑돌이 놓인 위치를 **보지 않은 상태**로 좌표(예: **H8**)를 외쳐 착수합니다. 
+                착수 후 심판(컴퓨터)이 돌을 대신 놓아주며, **마지막 수의 좌표**만 화면에 잠시 표시됩니다. 
+                나머지 승패 규칙은 아래 오목의 일반 규칙을 따릅니다.
+            </p>
+            <h3 style="color: #aaa; font-size: 16px;">일반 오목 규칙 (금수)</h3>
+            <ul style="list-style: none; padding: 0;">
+                <li style="font-size: 11px;">**사용자 지정 규칙:** 3-3, 4-4, 장목 금수는 **흑돌뿐만 아니라 흰돌에게도 적용**됩니다.</li>
+                <li style="font-size: 11px;">금수 자리에 착수 시 **경고**가 뜨며, **사용자의 최종 결정에 따라 착수 여부가 결정**됩니다. (취소 가능)</li>
+                <li style="font-size: 11px;">단, 흑돌이 장목을 두어 5목이 되지 못하고 6목 이상이 되는 경우, 이는 상대 백돌의 즉시 승리로 처리됩니다.</li>
+            </ul>
+            <p class="close-hint">화면 아무 곳이나 클릭하거나 ESC키를 누르면 팝업이 닫힙니다.</p>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript: 게임 로직
+        const BOARD_SIZE = 15;
+        const CELL_SIZE = 28; 
+        const boardContainer = document.getElementById('board-container');
+        const coordinateElement = document.getElementById('coordinate');
+        const statusElement = document.getElementById('status');
+        const modeSelectionElement = document.getElementById('mode-selection');
+        const undoButton = document.getElementById('undoButton');
+        const rulesModal = document.getElementById('rulesModal');
+        const showRulesButton = document.getElementById('showRulesButton');
+
+        let boardState = []; 
+        let currentPlayer = 1; 
+        let isGameOver = false;
+        let moveCount = 0; 
+        let isAIEnabled = false; 
+        let moveHistory = []; 
+        let undoCount = 0; 
+
+        const UNDO_LIMIT = 5; 
+        const DIRECTIONS = [
+            [0, 1], [1, 0], [1, 1], [1, -1]
+        ];
+
+        function numToChar(num) { return String.fromCharCode(65 + num); }
+        
+        function startGame(isAI) { 
+            isAIEnabled = isAI; 
+            modeSelectionElement.style.display = 'none';
+            boardContainer.style.display = 'block';
+            closeModal();
+            initBoard(); 
+        }
+        
+        function resetGame() { 
+            modeSelectionElement.style.display = 'flex';
+            boardContainer.style.display = 'none';
+            closeModal();
+        }
+        
+        function initBoard() {
+            boardContainer.innerHTML = '';
+            boardState = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(0));
+            currentPlayer = 1;
+            isGameOver = false;
+            moveCount = 0; 
+            moveHistory = []; 
+            undoCount = 0; 
+            undoButton.disabled = true;
+
+            let statusText = '검은 돌(Player 1) 차례입니다.';
+            if (isAIEnabled) {
+                statusText = '인간 대 컴퓨터 모드. 당신(검은 돌) 차례입니다.';
+            }
+            statusElement.textContent = statusText;
+            coordinateElement.textContent = ''; 
+            
+            const board = document.createElement('div');
+            board.id = 'board';
+            board.style.width = `${(BOARD_SIZE - 1) * CELL_SIZE}px`;
+            board.style.height = `${(BOARD_SIZE - 1) * CELL_SIZE}px`;
+            
+            for (let r = 0; r < BOARD_SIZE - 1; r++) {
+                for (let c = 0; c < BOARD_SIZE - 1; c++) {
+                    const line = document.createElement('div');
+                    line.classList.add('line');
+                    
+                    createStoneSpot(line, r, c, -CELL_SIZE / 2, -CELL_SIZE / 2);
+                    
+                    if (c === BOARD_SIZE - 2) {
+                         createStoneSpot(line, r, c + 1, CELL_SIZE / 2, -CELL_SIZE / 2);
+                    }
+
+                    if (r === BOARD_SIZE - 2) {
+                         createStoneSpot(line, r + 1, c, -CELL_SIZE / 2, CELL_SIZE / 2);
+                    }
+
+                    if (r === BOARD_SIZE - 2 && c === BOARD_SIZE - 2) {
+                        createStoneSpot(line, r + 1, c + 1, CELL_SIZE / 2, CELL_SIZE / 2);
+                    }
+
+                    board.appendChild(line);
+                }
+            }
+            boardContainer.appendChild(board);
+            createLabels();
+        }
+        
+        function createLabels() { 
+            const existingLabels = document.querySelectorAll('.coordinate-label');
+            existingLabels.forEach(label => label.remove());
+
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                const colLabel = document.createElement('div');
+                colLabel.classList.add('coordinate-label', 'col-label');
+                colLabel.textContent = numToChar(c);
+                colLabel.style.left = `calc(var(--padding) + ${c * CELL_SIZE}px - var(--cell-size) / 2)`;
+                boardContainer.appendChild(colLabel);
+            }
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                const rowLabel = document.createElement('div');
+                rowLabel.classList.add('coordinate-label', 'row-label');
+                rowLabel.textContent = r + 1;
+                rowLabel.style.top = `calc(var(--padding) + ${r * CELL_SIZE}px - var(--cell-size) / 2)`;
+                boardContainer.appendChild(rowLabel);
+            }
+        }
+        
+        function createStoneSpot(parent, r, c, offsetX, offsetY) {
+            const spot = document.createElement('div');
+            spot.classList.add('stone-spot');
+            spot.dataset.row = r;
+            spot.dataset.col = c;
+            spot.addEventListener('click', handleMove);
+            spot.style.top = `${offsetY}px`;
+            spot.style.left = `${offsetX}px`;
+            parent.appendChild(spot);
+        }
+        
+        function checkLineType(r, c, dr, dc, board, player) {
+            let count = 1;
+            let blockedEnds = 0; 
+            const opponent = 3 - player;
+            
+            let tempR = r, tempC = c;
+            for (let i = 1; i < BOARD_SIZE; i++) {
+                tempR = r + dr * i;
+                tempC = c + dc * i;
+                if (tempR >= 0 && tempR < BOARD_SIZE && tempC >= 0 && tempC < BOARD_SIZE && board[tempR][tempC] === player) {
+                    count++;
+                } else {
+                    if (tempR < 0 || tempR >= BOARD_SIZE || tempC < 0 || tempC >= BOARD_SIZE || board[tempR][tempC] === opponent) {
+                        blockedEnds++;
+                    }
+                    break;
+                }
+            }
+
+            tempR = r; tempC = c;
+            for (let i = 1; i < BOARD_SIZE; i++) {
+                tempR = r - dr * i;
+                tempC = c - dc * i;
+                if (tempR >= 0 && tempR < BOARD_SIZE && tempC >= 0 && tempC < BOARD_SIZE && board[tempR][tempC] === player) {
+                    count++;
+                } else {
+                    if (tempR < 0 || tempR >= BOARD_SIZE || tempC < 0 || tempC >= BOARD_SIZE || board[tempR][tempC] === opponent) {
+                        blockedEnds++;
+                    }
+                    break;
+                }
+            }
+            
+            const openEnds = 2 - blockedEnds;
+            
+            let lineType = "other";
+            if (count > 5) lineType = "long";
+            else if (count === 5) lineType = "five";
+            else if (count === 4) {
+                if (openEnds === 2) lineType = "open4"; 
+                else if (openEnds === 1) lineType = "closed4";
+            }
+            else if (count === 3) {
+                if (openEnds === 2) lineType = "open3"; 
+                else if (openEnds === 1) lineType = "closed3";
+            }
+
+            return { count, openEnds, lineType, blockedEnds };
+        }
+        
+        /**
+         * 🚨 흑돌/흰돌 모두에게 금수 여부를 체크하는 함수
+         */
+        function checkForbidden(r, c, player) {
+            
+            boardState[r][c] = player; // 가상 착수
+            
+            let isOverFive = false;
+            let isFive = false;
+
+            let uniqueOpenThreeCenters = new Set();
+            let uniqueOpenFourLines = new Set(); 
+
+            for (const [dr, dc] of DIRECTIONS) {
+                const axisKey = `${Math.abs(dr)},${Math.abs(dc)}`;
+                
+                const { count, lineType } = checkLineType(r, c, dr, dc, boardState, player);
+                
+                if (lineType === "five") {
+                    isFive = true;
+                }
+                
+                if (lineType === "long") {
+                    isOverFive = true; 
+                }
+
+                // 4-4 금수 검사
+                if (lineType === "open4" || lineType === "closed4") {
+                    for (let i = -3; i <= 0; i++) { 
+                        let segStartR = r + dr * i;
+                        let segStartC = c + dc * i;
+                        
+                        if (segStartR >= 0 && segStartR + dr * 3 < BOARD_SIZE && 
+                            segStartC >= 0 && segStartC + dc * 3 < BOARD_SIZE &&
+                            boardState[segStartR][segStartC] === player && 
+                            boardState[segStartR + dr][segStartC + dc] === player && 
+                            boardState[segStartR + dr * 2][segStartC + dc * 2] === player &&
+                            boardState[segStartR + dr * 3][segStartC + dc * 3] === player) {
+                            
+                            let isFrontOpen = false;
+                            let fr = segStartR - dr;
+                            let fc = segStartC - dc;
+                            if (fr >= 0 && fr < BOARD_SIZE && fc >= 0 && fc < BOARD_SIZE && boardState[fr][fc] === 0) {
+                                isFrontOpen = true;
+                            }
+                            
+                            let isBackOpen = false;
+                            let br = segStartR + dr * 4;
+                            let bc = segStartC + dc * 4;
+                            if (br >= 0 && br < BOARD_SIZE && bc >= 0 && bc < BOARD_SIZE && boardState[br][bc] === 0) {
+                                isBackOpen = true;
+                            }
+                            
+                            if (isFrontOpen || isBackOpen) {
+                                const lineKey = `${segStartR},${segStartC},${axisKey}`; 
+                                uniqueOpenFourLines.add(lineKey);
+                            }
+                        }
+                    }
+                }
+                
+                // 3-3 금수 검사
+                if (lineType === "open3" || lineType === "closed3") {
+                     for (let j = -2; j <= 0; j++) {
+                         let segStartR = r + dr * j;
+                         let segStartC = c + dc * j;
+                         
+                         if (segStartR >= 0 && segStartR + dr * 2 < BOARD_SIZE && 
+                             segStartC >= 0 && segStartC + dc * 2 < BOARD_SIZE &&
+                             boardState[segStartR][segStartC] === player && 
+                             boardState[segStartR + dr][segStartC + dc] === player && 
+                             boardState[segStartR + dr * 2][segStartC + dc * 2] === player) {
+                             
+                             let isFrontOpen = false;
+                             let fr = segStartR - dr;
+                             let fc = segStartC - dc;
+                             if (fr >= 0 && fr < BOARD_SIZE && fc >= 0 && fc < BOARD_SIZE && boardState[fr][fc] === 0) {
+                                 isFrontOpen = true;
+                             }
+                             
+                             let isBackOpen = false;
+                             let br = segStartR + dr * 3;
+                             let bc = segStartC + dc * 3;
+                             if (br >= 0 && br < BOARD_SIZE && bc >= 0 && bc < BOARD_SIZE && boardState[br][bc] === 0) {
+                                 isBackOpen = true;
+                             }
+                             
+                             if (isFrontOpen && isBackOpen) {
+                                 const centerR = segStartR + dr;
+                                 const centerC = segStartC + dc;
+                                 const threeKey = `${centerR},${centerC},${axisKey}`;
+                                 uniqueOpenThreeCenters.add(threeKey);
+                             }
+                         }
+                     }
+                }
+            }
+
+
+            boardState[r][c] = 0; // 가상 착수 해제
+
+            if (isFive) {
+                return { isForbidden: false, type: "WIN" }; 
+            }
+            
+            // 장목 금수
+            if (isOverFive) {
+                 return { isForbidden: true, type: "장목 금수" };
+            }
+
+            // 4-4 및 3-3 금수
+            if (uniqueOpenFourLines.size >= 2) {
+                return { isForbidden: true, type: "4-4 금수" };
+            }
+            
+            if (uniqueOpenThreeCenters.size >= 2) {
+                return { isForbidden: true, type: "3-3 금수" };
+            }
+            
+            return { isForbidden: false, type: null };
+        }
+
+
+        function handleMove(event) {
+            if (isGameOver || (currentPlayer === 2 && isAIEnabled)) return;
+
+            const r = parseInt(event.currentTarget.dataset.row);
+            const c = parseInt(event.currentTarget.dataset.col);
+
+            if (boardState[r][c] !== 0) {
+                alert("이미 돌이 놓여진 자리입니다!");
+                return;
+            }
+            
+            const coords = `${numToChar(c)}${r + 1}`;
+            const forbiddenCheck = checkForbidden(r, c, currentPlayer);
+            
+            if (forbiddenCheck.type === "WIN") {
+                // 5목 승리이므로 바로 진행
+            } else if (forbiddenCheck.isForbidden) {
+                // 3-3, 4-4, 또는 장목 금수 발생
+                const color = currentPlayer === 1 ? '흑돌' : '흰돌';
+                const message = `⚠️ 경고: 금수 착수! (${coords})\n\n${color}은 ${forbiddenCheck.type} 자리에 돌을 놓을 수 없습니다.\n\n계속 진행하시겠습니까? (취소 시 착수 무효)`;
+
+                if (!confirm(message)) {
+                    return; // 사용자가 취소하면 착수하지 않고 함수 종료
+                }
+            }
+            
+            placeStone(r, c, event.currentTarget);
+            
+            if (isGameOver) return;
+
+            if (isAIEnabled && currentPlayer === 2) {
+                statusElement.textContent = '컴퓨터가 생각 중입니다...';
+                undoButton.disabled = true;
+                setTimeout(computerMove, 500); 
+            }
+        }
+
+        function undoMove() {
+            if (isGameOver || moveHistory.length === 0 || undoCount >= UNDO_LIMIT) {
+                if (undoCount >= UNDO_LIMIT) {
+                    alert(`무르기는 최대 ${UNDO_LIMIT}회까지만 허용됩니다. 더 이상 무를 수 없습니다.`);
+                    undoButton.disabled = true;
+                }
+                return;
+            }
+
+            if (isAIEnabled && currentPlayer === 1) { 
+                if (moveHistory.length < 2) return; 
+
+                const aiMove = moveHistory.pop();
+                undoStonePlacement(aiMove.r, aiMove.c);
+                
+                const humanMove = moveHistory.pop();
+                undoStonePlacement(humanMove.r, humanMove.c);
+                
+                moveCount -= 2;
+                undoCount++;
+                currentPlayer = 1;
+            } 
+            else { 
+                const lastMove = moveHistory.pop();
+                undoStonePlacement(lastMove.r, lastMove.c);
+                
+                moveCount--;
+                undoCount++;
+                currentPlayer = lastMove.player;
+            }
+
+            isGameOver = false;
+            updateStatusAndCoords();
+
+            if (isAIEnabled && currentPlayer === 2) {
+                statusElement.textContent = '컴퓨터가 생각 중입니다...';
+                undoButton.disabled = true;
+                setTimeout(computerMove, 500); 
+            } else {
+                undoButton.disabled = (moveHistory.length === 0 || undoCount >= UNDO_LIMIT);
+                undoButton.innerHTML = `⏮️ 무르기<br>(${UNDO_LIMIT - undoCount}회 제한)`;
+            }
+        }
+        
+        function undoStonePlacement(r, c) {
+            boardState[r][c] = 0;
+            const spot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+            if (spot) {
+                const stone = spot.querySelector('.stone');
+                if (stone) {
+                    spot.removeChild(stone);
+                }
+            }
+        }
+
+        function updateStatusAndCoords() {
+            if (moveHistory.length > 0) {
+                const lastMove = moveHistory[moveHistory.length - 1];
+                const charCoord = numToChar(lastMove.c);
+                const numCoord = lastMove.r + 1;
+                coordinateElement.innerHTML = `마지막 수: ${moveCount}수 (<span class="highlight-coord">${charCoord}${numCoord}</span>)`;
+            } else {
+                coordinateElement.innerHTML = '';
+            }
+            
+            if (isAIEnabled) {
+                statusElement.textContent = `${currentPlayer === 1 ? "당신 (검은 돌)" : "컴퓨터 (흰 돌)"} 차례입니다.`;
+            } else {
+                statusElement.textContent = `${currentPlayer === 1 ? "검은 돌" : "흰 돌"} 차례입니다.`;
+            }
+        }
+
+        function placeStone(r, c, targetElement) {
+            moveCount++; 
+            boardState[r][c] = currentPlayer;
+            
+            moveHistory.push({ r, c, player: currentPlayer }); 
+            
+            const stone = document.createElement('div');
+            stone.classList.add('stone', currentPlayer === 1 ? 'black' : 'white');
+            stone.textContent = moveCount; 
+            
+            const charCoord = numToChar(c);
+            const numCoord = r + 1;
+            coordinateElement.innerHTML = `마지막 수: ${moveCount}수 (<span class="highlight-coord">${charCoord}${numCoord}</span>)`;
+
+            let actualTarget = targetElement;
+            if (!actualTarget || !actualTarget.classList.contains('stone-spot')) {
+                 const allSpots = document.querySelectorAll('.stone-spot');
+                 for(let spot of allSpots) {
+                     if (parseInt(spot.dataset.row) === r && parseInt(spot.dataset.col) === c) {
+                         actualTarget = spot;
+                         break;
+                     }
+                 }
+            }
+
+            if (actualTarget) {
+                actualTarget.appendChild(stone);
+            }
+
+            // checkWin은 흑돌의 장목 패배(LONG_WIN)와 일반 승리(true)를 모두 체크
+            const winCheckResult = checkWin(r, c, boardState, currentPlayer);
+
+            if (winCheckResult === "LONG_WIN") {
+                // 흑돌이 장목을 두면 패배하고 상대(백돌)가 승리
+                isGameOver = true;
+                statusElement.textContent = `🛑 흑돌 장목 패배! (${charCoord}${numCoord})`;
+                alert(`🛑 흑돌 장목 금수로 인해 백돌(Player ${3 - currentPlayer})이 승리했습니다!`);
+                undoButton.disabled = true;
+                return; 
+            } else if (winCheckResult === true) {
+                isGameOver = true;
+                let winner;
+                if (isAIEnabled) {
+                    winner = currentPlayer === 1 ? "당신 (검은 돌, 승리)" : "컴퓨터 (흰 돌, 승리)";
+                } else {
+                    winner = currentPlayer === 1 ? "검은 돌 (승리)" : "흰 돌 (승리)";
+                }
+                statusElement.textContent = `${winner}! 게임 종료. (${moveCount}수, ${charCoord}${numCoord})`;
+                alert(`${winner} 승리!`);
+                undoButton.disabled = true;
+            } else {
+                currentPlayer = 3 - currentPlayer; 
+                
+                if (isAIEnabled) {
+                    statusElement.textContent = `${currentPlayer === 1 ? "당신 (검은 돌)" : "컴퓨터 (흰 돌)"} 차례입니다.`;
+                } else {
+                    statusElement.textContent = `${currentPlayer === 1 ? "검은 돌" : "흰 돌"} 차례입니다.`;
+                }
+                
+                if (isAIEnabled && currentPlayer === 2) {
+                     undoButton.disabled = true; 
+                } else {
+                    undoButton.disabled = (moveHistory.length === 0 || undoCount >= UNDO_LIMIT);
+                    undoButton.innerHTML = `⏮️ 무르기<br>(${UNDO_LIMIT - undoCount}회 제한)`;
+                }
+            }
+        }
+        
+        function checkWin(r, c, board, player) {
+            let win = false;
+            let long = false;
+
+            for (const [dr, dc] of DIRECTIONS) {
+                let count = 1;
+
+                for (let i = 1; i < BOARD_SIZE; i++) { 
+                    const nr = r + dr * i;
+                    const nc = c + dc * i;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) {
+                        count++;
+                    } else { break; }
+                }
+
+                for (let i = 1; i < BOARD_SIZE; i++) {
+                    const nr = r - dr * i;
+                    const nc = c - dc * i;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) {
+                        count++;
+                    } else { break; }
+                }
+                
+                if (player === 1 && count > 5) { 
+                    long = true;
+                }
+                
+                if (count === 5) {
+                    win = true;
+                }
+            }
+            
+            if (player === 1 && long) {
+                return "LONG_WIN"; 
+            }
+            
+            return win;
+        }
+
+        function analyzeLine(r, c, board, player) {
+            let open4Count = 0; 
+            let closed4Count = 0; 
+            let open3Count = 0;
+            let closed3Count = 0; 
+            
+            for (const [dr, dc] of DIRECTIONS) {
+                const { count, openEnds } = checkLineType(r, c, dr, dc, board, player);
+                
+                if (count === 4) {
+                    if (openEnds === 2) open4Count++;
+                    else if (openEnds === 1) closed4Count++;
+                }
+                
+                if (count === 3) {
+                    if (openEnds === 2) open3Count++;
+                    else if (openEnds === 1) closed3Count++;
+                }
+            }
+            
+            return { open4Count, closed4Count, open3Count, closed3Count };
+        }
+        
+        /**
+         * 💡 컴퓨터(흰 돌) 착수 로직: 방어 로직 반영 및 금수 회피
+         */
+        function computerMove() {
+            if (isGameOver) return;
+            
+            const AI_PLAYER = 2;
+            const HUMAN_PLAYER = 1;
+            
+            const allAvailableMoves = [];
+            
+            // 유효한 착수 위치 찾기 (돌 주변 2칸 이내)
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (boardState[r][c] === 0) {
+                        let isActive = false;
+                        for(let dr = -2; dr <= 2; dr++) {
+                            for(let dc = -2; dc <= 2; dc++) {
+                                if (dr === 0 && dc === 0) continue;
+                                const nr = r + dr;
+                                const nc = c + dc;
+                                if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && boardState[nr][nc] !== 0) {
+                                    isActive = true;
+                                    break;
+                                }
+                            }
+                            if (isActive) break;
+                        }
+                        if (isActive) {
+                             allAvailableMoves.push({ r, c });
+                        }
+                    }
+                }
+            }
+
+            const movesToEvaluate = allAvailableMoves.length > 0 ? allAvailableMoves : getEmptySpots();
+            
+            let bestMove = null;
+            let bestScore = -Infinity;
+            let candidateMoves = [];
+
+            for (const move of movesToEvaluate) {
+                const { r, c } = move;
+                let score = 0;
+                let isForbidden = false;
+
+                // 0. AI 금수 체크 (AI도 금수 적용)
+                boardState[r][c] = AI_PLAYER;
+                const aiForbiddenCheck = checkForbidden(r, c, AI_PLAYER);
+                boardState[r][c] = 0;
+                
+                if (aiForbiddenCheck.isForbidden) {
+                     isForbidden = true;
+                     score = -100000; // 금수 자리는 최악의 점수
+                }
+
+                if (!isForbidden) {
+                    // 1. 나의 턴 (AI): 공격 점수 계산
+                    boardState[r][c] = AI_PLAYER;
+                    
+                    // 1-1. 즉시 승리 체크
+                    if (checkWin(r, c, boardState, AI_PLAYER) === true) {
+                        boardState[r][c] = 0;
+                        bestMove = { r, c };
+                        break;
+                    }
+                    
+                    const aiAnalysis = analyzeLine(r, c, boardState, AI_PLAYER);
+                    
+                    if (aiAnalysis.open4Count > 0) score += 10000;
+                    else if (aiAnalysis.closed4Count > 0) score += 5000;
+                    else if (aiAnalysis.open3Count > 0) score += 500;
+                    else if (aiAnalysis.closed3Count > 0) score += 10;
+                    
+                    boardState[r][c] = 0;
+
+
+                    // 2. 상대의 턴 (HUMAN): 방어 점수 계산
+                    boardState[r][c] = HUMAN_PLAYER;
+                    
+                    // 2-1. 즉시 패배 방어 체크
+                    if (checkWin(r, c, boardState, HUMAN_PLAYER) === true) {
+                        boardState[r][c] = 0;
+                        bestMove = { r, c };
+                        break; 
+                    }
+                    
+                    const humanAnalysis = analyzeLine(r, c, boardState, HUMAN_PLAYER);
+                    
+                    // 4목 방어에 높은 점수를 부여합니다.
+                    if (humanAnalysis.open4Count > 0) score += 8000; 
+                    else if (humanAnalysis.closed4Count > 0) score += 4000; 
+                    else if (humanAnalysis.open3Count > 0) score += 400;
+                    else if (humanAnalysis.closed3Count > 0) score += 5;
+                    
+                    boardState[r][c] = 0;
+                }
+
+                // 최선의 수 및 후보군 업데이트
+                if (score > bestScore) {
+                    bestScore = score;
+                    candidateMoves = [{ r, c }]; 
+                } else if (score === bestScore && score > -100000) { // 금수 자리는 후보군에서 제외
+                     candidateMoves.push({r, c}); 
+                }
+            }
+
+            if (bestMove) {
+                 // 즉시 승리 또는 즉시 방어 수가 있다면 바로 착수
+            } else if (candidateMoves.length > 0) {
+                 // 최고 점수 중 무작위 선택
+                 const randomIndex = Math.floor(Math.random() * candidateMoves.length);
+                 bestMove = candidateMoves[randomIndex];
+            } else {
+                 // 모두 0점일 경우 (초반 또는 막바지) 무작위 선택
+                 const emptySpots = getEmptySpots();
+                 if (emptySpots.length > 0) {
+                     const nonForbiddenEmptySpots = emptySpots.filter(move => !checkForbidden(move.r, move.c, AI_PLAYER).isForbidden);
+                     if (nonForbiddenEmptySpots.length > 0) {
+                         const randomIndex = Math.floor(Math.random() * nonForbiddenEmptySpots.length);
+                         bestMove = nonForbiddenEmptySpots[randomIndex];
+                     } else {
+                         // 금수만 남았다면 그냥 빈 곳 중 무작위 선택 (이 경우는 발생하지 않아야 함)
+                         const randomIndex = Math.floor(Math.random() * emptySpots.length);
+                         bestMove = emptySpots[randomIndex];
+                     }
+                 }
+            }
+            
+            if (bestMove) {
+                placeStone(bestMove.r, bestMove.c, null); 
+            }
+        }
+        
+        function getEmptySpots() {
+            const spots = [];
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (boardState[r][c] === 0) {
+                        spots.push({ r, c });
+                    }
+                }
+            }
+            return spots;
+        }
+
+        function openModal() {
+            rulesModal.classList.add('visible');
+            document.body.style.overflow = 'hidden'; 
+        }
+        
+        function closeModal() {
+            rulesModal.classList.remove('visible');
+            document.body.style.overflow = 'auto'; 
+        }
+
+        showRulesButton.addEventListener('click', openModal);
+        rulesModal.addEventListener('click', closeModal); 
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && rulesModal.classList.contains('visible')) {
+                closeModal();
+            }
+        });
+        
+        openModal();
+    </script>
+</body>
+</html>

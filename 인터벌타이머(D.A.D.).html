@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>인터벌 타이머</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 60px 20px 30px;
+      background-color: #ededed;
+      color: #111111;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      transition: background-color 0.3s ease;
+    }
+
+    /* ==========================================
+       D.A.D 로고 스타일 (0.4배 스케일 / 색상 및 디자인 100% 보존)
+       ========================================== */
+    .logo-wrapper {
+      position: fixed;
+      top: 15px;
+      left: 15px;
+      z-index: 9999;
+      transform: scale(0.4);
+      transform-origin: top left;
+      font-family: Georgia, 'Times New Roman', Times, serif; 
+    }
+
+    .signature-container {
+      display: flex; 
+      align-items: center; 
+      color: #DDD; 
+      font-size: 16px; 
+      font-weight: bold;
+    }
+
+    .logo-container {
+      background-color: #000; 
+      border: 1px solid #1a1a1a; 
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 0px 5px; 
+      margin-left: 5px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); 
+    }
+
+    .logo-text {
+      font-size: 40px; 
+      font-weight: bold;
+      color: #FFD700; 
+      margin: 0; 
+      line-height: 1; 
+      text-shadow: 
+        0 0 7px #FF00FF, 
+        0 0 15px #FFD700; 
+    }
+    
+    .initial {
+      letter-spacing: 12px; 
+      display: inline-block; 
+      margin-right: -13px; 
+    }
+    
+    .dot {
+      margin: 0;
+      padding: 0;
+      display: inline-block; 
+      position: relative;
+      top: -5px; 
+      font-size: 35px; 
+      line-height: 1;
+    }
+
+    .sub-text {
+      font-size: 8px; 
+      color: #a8a8a8; 
+      letter-spacing: 1px;
+      margin-top: 2px; 
+      margin-bottom: 0;
+      line-height: 1;
+    }
+
+    /* ==========================================
+       메인 UI 컨테이너
+       ========================================== */
+    .container {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* 프리셋 & 배경색 설정 컨트롤 박스 */
+    .control-panel {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #444;
+      white-space: nowrap;
+    }
+
+    .preset-select {
+      flex: 1;
+      padding: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background-color: #fff;
+      color: #111;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .btn-preset {
+      padding: 8px 12px;
+      background: #000;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn-preset.del {
+      background: #d9534f;
+    }
+
+    /* 배경색 선택기 및 빠른 색상 파렛트 */
+    .color-picker-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .color-input {
+      -webkit-appearance: none;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      background: none;
+    }
+
+    .color-input::-webkit-color-swatch-wrapper { padding: 0; }
+    .color-input::-webkit-color-swatch {
+      border: 2px solid #ccc;
+      border-radius: 50%;
+    }
+
+    .color-palette {
+      display: flex;
+      gap: 6px;
+    }
+
+    .color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.15);
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .color-dot:active {
+      transform: scale(0.85);
+    }
+
+    /* ==========================================
+       타이머 설정 항목 (글자 크기 = 숫자 크기 통일)
+       ========================================== */
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* 글자 크기를 1.4rem으로 설정 */
+    .label-text {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      cursor: pointer;
+      border-bottom: 2px dashed transparent;
+      padding: 0 4px;
+      transition: border-color 0.2s;
+    }
+
+    .label-text:hover {
+      border-bottom-color: #888;
+    }
+
+    .label-text:focus {
+      outline: none;
+      border-bottom-color: #000;
+      color: #000;
+      user-select: text;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .btn-adjust {
+      width: 42px;
+      height: 42px;
+      background-color: #000000;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.1s, transform 0.1s;
+    }
+
+    .btn-adjust:active {
+      opacity: 0.7;
+      transform: scale(0.95);
+    }
+
+    /* 🔥 요청 반영: 숫자의 크기를 글자 크기(1.4rem)와 맞춤 */
+    .value-display {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 실행 버튼 */
+    .action-area {
+      margin-top: 10px;
+    }
+
+    .btn-start-main {
+      width: 100%;
+      padding: 16px;
+      background-color: #000;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 타이머 오버레이 레이어 */
+    .timer-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #ededed;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, background-color 0.3s ease;
+    }
+
+    .timer-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .overlay-title {
+      font-size: 2.5rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .overlay-set {
+      font-size: 1.4rem;
+      color: #555;
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+
+    .overlay-time {
+      font-size: 5rem;
+      font-weight: 900;
+      margin-bottom: 40px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .overlay-btns {
+      display: flex;
+      gap: 16px;
+      width: 80%;
+      max-width: 300px;
+    }
+
+    .btn-overlay {
+      flex: 1;
+      padding: 16px;
+      background-color: #000;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-overlay.quit {
+      background-color: #777;
+    }
+  </style>
+</head>
+<body>
+
+<!-- 1. 좌측 상단 고정 로고 (0.4배 스케일) -->
+<div class="logo-wrapper">
+  <div class="signature-container">
+    by
+    <div class="logo-container">
+        <div class="logo-text">
+            <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+        </div>
+        <div class="sub-text">Desiring Angel Devil</div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <!-- 상단 패널: 프리셋 관리 + 배경색 설정 -->
+  <div class="control-panel">
+    <!-- 프리셋 행 -->
+    <div class="panel-row">
+      <span class="panel-title">💾 프리셋</span>
+      <select id="presetSelect" class="preset-select" onchange="loadSelectedPreset()"></select>
+      <button class="btn-preset" onclick="saveNewPreset()">저장</button>
+      <button class="btn-preset del" onclick="deletePreset()">삭제</button>
+    </div>
+
+    <!-- 배경색 설정 행 -->
+    <div class="panel-row">
+      <span class="panel-title">🎨 배경색</span>
+      <div class="color-picker-wrapper">
+        <input type="color" id="bgColorPicker" class="color-input" value="#ededed" oninput="changeBgColor(this.value)">
+        <div class="color-palette">
+          <div class="color-dot" style="background: #ededed;" onclick="changeBgColor('#ededed')"></div>
+          <div class="color-dot" style="background: #ffffff;" onclick="changeBgColor('#ffffff')"></div>
+          <div class="color-dot" style="background: #f4ece1;" onclick="changeBgColor('#f4ece1')"></div>
+          <div class="color-dot" style="background: #e3f2fd;" onclick="changeBgColor('#e3f2fd')"></div>
+          <div class="color-dot" style="background: #222222;" onclick="changeBgColor('#222222')"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. 준비 -->
+  <div class="setting-item">
+    <div class="label-text" contenteditable="true" id="lbl-prep">준비</div>
+    <div class="control-row">
+      <button class="btn-adjust" onclick="adjustTime('prep', -5)">−</button>
+      <div class="value-display" id="val-prep">00 : 05</div>
+      <button class="btn-adjust" onclick="adjustTime('prep', 5)">+</button>
+    </div>
+  </div>
+
+  <!-- 2. 세트 -->
+  <div class="setting-item">
+    <div class="label-text" contenteditable="true" id="lbl-sets">세트</div>
+    <div class="control-row">
+      <button class="btn-adjust" onclick="adjustSets(-1)">−</button>
+      <div class="value-display" id="val-sets">3</div>
+      <button class="btn-adjust" onclick="adjustSets(1)">+</button>
+    </div>
+  </div>
+
+  <!-- 3. 운동 -->
+  <div class="setting-item">
+    <div class="label-text" contenteditable="true" id="lbl-work">운동</div>
+    <div class="control-row">
+      <button class="btn-adjust" onclick="adjustTime('work', -5)">−</button>
+      <div class="value-display" id="val-work">01 : 30</div>
+      <button class="btn-adjust" onclick="adjustTime('work', 5)">+</button>
+    </div>
+  </div>
+
+  <!-- 4. 휴식 -->
+  <div class="setting-item">
+    <div class="label-text" contenteditable="true" id="lbl-rest">휴식</div>
+    <div class="control-row">
+      <button class="btn-adjust" onclick="adjustTime('rest', -5)">−</button>
+      <div class="value-display" id="val-rest">00 : 30</div>
+      <button class="btn-adjust" onclick="adjustTime('rest', 5)">+</button>
+    </div>
+  </div>
+
+  <!-- 5. 대기 시간 -->
+  <div class="setting-item">
+    <div class="label-text" contenteditable="true" id="lbl-wait">대기 시간</div>
+    <div class="control-row">
+      <button class="btn-adjust" onclick="adjustTime('wait', -5)">−</button>
+      <div class="value-display" id="val-wait">00 : 00</div>
+      <button class="btn-adjust" onclick="adjustTime('wait', 5)">+</button>
+    </div>
+  </div>
+
+  <!-- 시작 버튼 -->
+  <div class="action-area">
+    <button class="btn-start-main" onclick="startTimer()">시작</button>
+  </div>
+</div>
+
+<!-- 타이머 오버레이 -->
+<div class="timer-overlay" id="timerOverlay">
+  <div class="overlay-title" id="overlayTitle">준비</div>
+  <div class="overlay-set" id="overlaySet">1 / 3 세트</div>
+  <div class="overlay-time" id="overlayTime">00 : 05</div>
+  <div class="overlay-btns">
+    <button class="btn-overlay" id="pauseBtn" onclick="togglePause()">일시정지</button>
+    <button class="btn-overlay quit" onclick="stopTimer()">종료</button>
+  </div>
+</div>
+
+<script>
+  const currentData = {
+    prep: 5,
+    sets: 3,
+    work: 90,
+    rest: 30,
+    wait: 0
+  };
+
+  const defaultPresets = [
+    {
+      name: "기본 루틴 (1:30 / 30초)",
+      labels: { prep: "준비", sets: "세트", work: "운동", rest: "휴식", wait: "대기 시간" },
+      data: { prep: 5, sets: 3, work: 90, rest: 30, wait: 0 }
+    },
+    {
+      name: "타바타 (20초 / 10초)",
+      labels: { prep: "준비", sets: "세트", work: "고강도 운동", rest: "휴식", wait: "마무리" },
+      data: { prep: 10, sets: 8, work: 20, rest: 10, wait: 30 }
+    },
+    {
+      name: "30/30 인터벌",
+      labels: { prep: "준비", sets: "세트", work: "운동", rest: "휴식", wait: "대기 시간" },
+      data: { prep: 5, sets: 5, work: 30, rest: 30, wait: 0 }
+    },
+    {
+      name: "고강도 HIIT (45초 / 15초)",
+      labels: { prep: "준비", sets: "세트", work: "전속력 운동", rest: "숨 고르기", wait: "정리 운동" },
+      data: { prep: 10, sets: 10, work: 45, rest: 15, wait: 60 }
+    },
+    {
+      name: "복근 / 코어 루틴",
+      labels: { prep: "준비", sets: "세트", work: "플랭크/코어", rest: "휴식", wait: "대기 시간" },
+      data: { prep: 5, sets: 4, work: 40, rest: 20, wait: 0 }
+    }
+  ];
+
+  let presets = [];
+
+  // 로드 시 초기화
+  function initApp() {
+    // 배경색 로드
+    const savedBg = localStorage.getItem('interval_bg_color') || '#ededed';
+    changeBgColor(savedBg, false);
+
+    // 프리셋 로드
+    const savedPresets = localStorage.getItem('interval_presets');
+    if (savedPresets) {
+      try { presets = JSON.parse(savedPresets); } 
+      catch (e) { presets = [...defaultPresets]; }
+    } else {
+      presets = [...defaultPresets];
+      savePresetsToStorage();
+    }
+    renderPresetDropdown();
+    applyPreset(0);
+  }
+
+  // 배경색 변경 함수
+  function changeBgColor(colorHex, save = true) {
+    document.body.style.backgroundColor = colorHex;
+    document.getElementById('timerOverlay').style.backgroundColor = colorHex;
+    document.getElementById('bgColorPicker').value = colorHex;
+
+    // 어두운 배경색일 경우 텍스트 자동 밝게 반전
+    const isDark = isColorDark(colorHex);
+    document.body.style.color = isDark ? '#ffffff' : '#111111';
+    
+    if (save) {
+      localStorage.setItem('interval_bg_color', colorHex);
+    }
+  }
+
+  // 명도 계산 (어두운 배경 대응)
+  function isColorDark(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+    const r = parseInt(hex.substring(0, 2), 16);
+    const g = parseInt(hex.substring(2, 4), 16);
+    const b = parseInt(hex.substring(4, 6), 16);
+    return (r * 0.299 + g * 0.587 + b * 0.114) < 128;
+  }
+
+  function savePresetsToStorage() {
+    localStorage.setItem('interval_presets', JSON.stringify(presets));
+  }
+
+  function renderPresetDropdown() {
+    const select = document.getElementById('presetSelect');
+    select.innerHTML = '';
+    presets.forEach((p, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = p.name;
+      select.appendChild(opt);
+    });
+  }
+
+  function applyPreset(index) {
+    const p = presets[index];
+    if (!p) return;
+
+    Object.assign(currentData, p.data);
+
+    document.getElementById('lbl-prep').innerText = p.labels.prep || "준비";
+    document.getElementById('lbl-sets').innerText = p.labels.sets || "세트";
+    document.getElementById('lbl-work').innerText = p.labels.work || "운동";
+    document.getElementById('lbl-rest').innerText = p.labels.rest || "휴식";
+    document.getElementById('lbl-wait').innerText = p.labels.wait || "대기 시간";
+
+    updateAllDisplays();
+  }
+
+  function loadSelectedPreset() {
+    const idx = document.getElementById('presetSelect').value;
+    applyPreset(parseInt(idx));
+  }
+
+  function saveNewPreset() {
+    const name = prompt("새 프리셋 이름을 입력하세요:", "나만의 인터벌");
+    if (!name) return;
+
+    const newPreset = {
+      name: name,
+      labels: {
+        prep: document.getElementById('lbl-prep').innerText.trim(),
+        sets: document.getElementById('lbl-sets').innerText.trim(),
+        work: document.getElementById('lbl-work').innerText.trim(),
+        rest: document.getElementById('lbl-rest').innerText.trim(),
+        wait: document.getElementById('lbl-wait').innerText.trim()
+      },
+      data: { ...currentData }
+    };
+
+    presets.push(newPreset);
+    savePresetsToStorage();
+    renderPresetDropdown();
+    document.getElementById('presetSelect').value = presets.length - 1;
+  }
+
+  function deletePreset() {
+    if (presets.length <= 1) {
+      alert("최소 1개의 프리셋은 유지되어야 합니다.");
+      return;
+    }
+    const idx = parseInt(document.getElementById('presetSelect').value);
+    if (confirm(`'${presets[idx].name}' 프리셋을 삭제하시겠습니까?`)) {
+      presets.splice(idx, 1);
+      savePresetsToStorage();
+      renderPresetDropdown();
+      applyPreset(0);
+    }
+  }
+
+  function updateAllDisplays() {
+    document.getElementById('val-prep').textContent = formatTime(currentData.prep);
+    document.getElementById('val-sets').textContent = currentData.sets;
+    document.getElementById('val-work').textContent = formatTime(currentData.work);
+    document.getElementById('val-rest').textContent = formatTime(currentData.rest);
+    document.getElementById('val-wait').textContent = formatTime(currentData.wait);
+  }
+
+  function formatTime(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m} : ${s}`;
+  }
+
+  function adjustTime(key, delta) {
+    currentData[key] = Math.max(0, currentData[key] + delta);
+    document.getElementById(`val-${key}`).textContent = formatTime(currentData[key]);
+  }
+
+  function adjustSets(delta) {
+    currentData.sets = Math.max(1, currentData.sets + delta);
+    document.getElementById('val-sets').textContent = currentData.sets;
+  }
+
+  // ==========================================
+  // 오디오 및 타이머 실행 로직
+  // ==========================================
+  let audioCtx = null;
+  function playBeep(freq = 600, duration = 0.15) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  let timerInterval = null;
+  let isPaused = false;
+  let queue = [];
+  let currentStepIndex = 0;
+  let currentStepTime = 0;
+
+  function startTimer() {
+    queue = [];
+    const getTitle = (id) => document.getElementById(id).innerText.trim();
+
+    if (currentData.prep > 0) {
+      queue.push({ title: getTitle('lbl-prep'), time: currentData.prep, showSet: false });
+    }
+
+    for (let i = 1; i <= currentData.sets; i++) {
+      if (currentData.work > 0) {
+        queue.push({ title: getTitle('lbl-work'), time: currentData.work, showSet: true, currentSet: i });
+      }
+      if (currentData.rest > 0) {
+        queue.push({ title: getTitle('lbl-rest'), time: currentData.rest, showSet: true, currentSet: i });
+      }
+    }
+
+    if (currentData.wait > 0) {
+      queue.push({ title: getTitle('lbl-wait'), time: currentData.wait, showSet: false });
+    }
+
+    if (queue.length === 0) return;
+
+    currentStepIndex = 0;
+    currentStepTime = queue[0].time;
+    isPaused = false;
+
+    document.getElementById('pauseBtn').textContent = '일시정지';
+    document.getElementById('timerOverlay').classList.add('active');
+    
+    updateOverlayDisplay();
+    playBeep(880, 0.2);
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(tick, 1000);
+  }
+
+  function tick() {
+    if (isPaused) return;
+
+    if (currentStepTime > 1) {
+      currentStepTime--;
+      if (currentStepTime <= 3) playBeep(440, 0.1);
+      updateOverlayDisplay();
+    } else {
+      currentStepIndex++;
+      if (currentStepIndex < queue.length) {
+        playBeep(880, 0.25);
+        currentStepTime = queue[currentStepIndex].time;
+        updateOverlayDisplay();
+      } else {
+        playBeep(1000, 0.5);
+        stopTimer();
+        alert('운동이 완료되었습니다! 🎉');
+      }
+    }
+  }
+
+  function updateOverlayDisplay() {
+    const step = queue[currentStepIndex];
+    document.getElementById('overlayTitle').textContent = step.title;
+    
+    if (step.showSet) {
+      document.getElementById('overlaySet').style.display = 'block';
+      document.getElementById('overlaySet').textContent = `${step.currentSet} / ${currentData.sets} 세트`;
+    } else {
+      document.getElementById('overlaySet').style.display = 'none';
+    }
+
+    document.getElementById('overlayTime').textContent = formatTime(currentStepTime);
+  }
+
+  function togglePause() {
+    isPaused = !isPaused;
+    document.getElementById('pauseBtn').textContent = isPaused ? '재개' : '일시정지';
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    document.getElementById('timerOverlay').classList.remove('active');
+  }
+
+  window.onload = initApp;
+</script>
+
+</body>
+</html>

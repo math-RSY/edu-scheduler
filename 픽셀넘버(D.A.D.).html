@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>픽셀넘버 by(D.A.D.)</title>
+    <style>
+        :root { 
+            --bg: #f4f7f6; --text: #1a1a1a; 
+            --t1: #007bff; --t2: #dc3545; --t3: #ffc107;
+            --card-border: #bbb; --gray-card: #cfd8dc;
+        }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Pretendard', sans-serif; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; touch-action: none; }
+        
+        #zoom-container { width: 100%; display: flex; flex-direction: column; align-items: center; transform-origin: top center; transition: transform 0.1s ease; }
+        #app-container { width: 100%; max-width: 900px; padding: 10px; box-sizing: border-box; }
+
+        .header-wrapper { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 5px 0; }
+        .title-group { display: flex; flex-direction: column; align-items: flex-start; }
+        #main-title { font-size: 60px; font-weight: 900; margin: 0; line-height: 1; letter-spacing: -3px; color: var(--t1); }
+        
+        .mode-shortcuts { display: flex; gap: 4px; margin-top: 5px; }
+        .mode-shortcuts button { font-size: 10px; padding: 2px 6px; border: 1px solid #ccc; background: #fff; border-radius: 4px; cursor: pointer; color: #666; transition: all 0.2s; }
+        .mode-shortcuts button.active { background: var(--t1) !important; color: #fff !important; border-color: var(--t1) !important; font-weight: bold; }
+
+        .top-timer-group { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+        .timer-row { display: flex; align-items: center; background: #fff; padding: 4px 12px; border-radius: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #timer-display { font-family: monospace; font-size: 24px; font-weight: bold; color: var(--t2); }
+        .timer-btns { display: flex; gap: 5px; }
+        .timer-btns button { border: none; background: #ddd; padding: 4px 8px; border-radius: 5px; cursor: pointer; font-size: 14px; }
+
+        .main-display { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #fff; padding: 10px; border: 3px solid #333; border-radius: 15px; margin-bottom: 10px; }
+        .question-area { flex: 1; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        
+        /* --- 1. V1 슬롯 크기 최대화 --- */
+        .slot { width: 60px; height: 85px; border: 3px solid #eee; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .slot.active0 { border-color: var(--t1) !important; box-shadow: 0 0 8px rgba(0,123,255,0.4); }
+        .slot.active1 { border-color: var(--t2) !important; box-shadow: 0 0 8px rgba(220,53,69,0.4); }
+        .slot.active2 { border-color: var(--t3) !important; box-shadow: 0 0 8px rgba(255,193,7,0.4); }
+
+        .card-bank { display: grid; gap: 4px; width: 100%; justify-items: center; }
+        .v1-layout { grid-template-columns: repeat(5, 1fr); }
+        .v2-layout { grid-template-columns: repeat(6, 1fr); }
+        
+        .card { border: 2px solid var(--card-border); border-radius: 8px; padding: 3px; background: #fff; cursor: pointer; }
+        .card.bg-white { background: #ffffff !important; }
+        .card.bg-gray { background: #cfd8dc !important; border-color: #999; }
+        
+        .card.selected { border-width: 4px; }
+        .card.sel0 { border-color: var(--t1); }
+        .card.sel1 { border-color: var(--t2); }
+        .card.sel2 { border-color: var(--t3); }
+
+        .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; width: 45px; }
+        .mpx { width: 14px; height: 14px; background: #eee; border-radius: 1px; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: bold; color: white; }
+        .black-p .mpx.on { background: #333; }
+        .red-p .mpx.on { background: var(--t2); }
+        .blue-p .mpx.on { background: var(--t1); }
+
+        .time-adj-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ccc; background: #fff; cursor: pointer; font-size: 18px; }
+
+        #memo-pad { position: absolute; width: 150px; background: #fff; border: 3px solid #333; border-radius: 12px; z-index: 2000; display: none; touch-action: none; }
+        #memo-header { background:#333; color:#fff; padding:8px; cursor: move; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; font-size: 12px; }
+        
+        #guide-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 5000; display: none; align-items: center; justify-content: center; overflow-y: auto; }
+        .guide-paper { background: #fff; padding: 20px; border-radius: 20px; width: 95%; max-width: 700px; text-align: center; margin: 20px; }
+        .g-step { background: #f8f9fa; padding: 10px; border-radius: 10px; margin: 10px 0; border: 1px solid #eee; }
+
+        .logo-wrapper { transform: scale(0.25); transform-origin: right top; margin-top: 5px; pointer-events: none; height: 18px; display: flex; justify-content: flex-end; align-items: flex-start; }
+        .signature-container { display: flex; align-items: center; color: #333; font-size: 16px; font-weight: bold; font-family: Georgia, serif; }
+        .logo-container { background-color: #000; border: 1px solid #1a1a1a; display: inline-flex; flex-direction: column; justify-content: center; align-items: center; padding: 0px 5px; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); }
+        .logo-text { font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; }
+        .initial { letter-spacing: 12px; display: inline-block; margin-right: -13px; }
+        .dot { margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1; }
+        .sub-text { font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; margin-bottom: 0; line-height: 1; }
+    </style>
+</head>
+<body>
+
+<div id="modal-overlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); display:flex; align-items:center; justify-content:center; z-index:6000;">
+    <div style="background:#fff; padding:25px; border-radius:20px; width:340px; text-align:center;">
+        <h2 style="margin:0 0 15px 0;">게임 설정</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px;">
+            <button onclick="setVer('v1', this)" class="mode-btn" style="height:80px; font-weight:bold; cursor:pointer;">V1 합치기</button>
+            <button onclick="setVer('v1h', this)" class="mode-btn" style="height:80px; font-weight:bold; cursor:pointer;">V1 히든</button>
+            <button onclick="setVer('v2', this)" class="mode-btn" style="height:80px; font-weight:bold; cursor:pointer;">V2 빼기</button>
+            <button onclick="setVer('v2o', this)" class="mode-btn" style="height:80px; font-weight:bold; cursor:pointer;">V2 겹침</button>
+        </div>
+        <div style="margin-bottom:20px; display:flex; align-items:center; justify-content:center; gap:15px;">
+            <button class="time-adj-btn" onclick="adjTime(-10)">-</button>
+            <span style="font-size:22px; font-weight:bold;"><span id="time-val">120</span>초</span>
+            <button class="time-adj-btn" onclick="adjTime(10)">+</button>
+        </div>
+        <button onclick="applySettings()" style="width:70%; padding:15px; background:#28a745; color:#fff; border:none; border-radius:10px; font-size:20px; font-weight:bold; cursor:pointer;">게임 시작!</button>
+    </div>
+</div>
+
+<div id="guide-modal" onclick="this.style.display='none'">
+    <div class="guide-paper" onclick="event.stopPropagation()">
+        <h2 id="g-title" style="margin-top:0; color:var(--t1);">픽셀 가이드</h2>
+        <div id="g-content"></div>
+        <button onclick="document.getElementById('guide-modal').style.display='none'" style="margin-top:20px; padding:10px 40px; border-radius:10px; background:#333; color:#fff; border:none; cursor:pointer;">확인 완료</button>
+    </div>
+</div>
+
+<div id="zoom-container">
+    <div id="app-container">
+        <div class="header-wrapper">
+            <div class="title-group">
+                <h1 id="main-title">픽셀넘버</h1>
+                <div class="mode-shortcuts" id="mode-shortcuts">
+                    <button data-mode="v1" onclick="quickChange('v1')">V1</button>
+                    <button data-mode="v1h" onclick="quickChange('v1h')">V1H</button>
+                    <button data-mode="v2" onclick="quickChange('v2')">V2</button>
+                    <button data-mode="v2o" onclick="quickChange('v2o')">V2O</button>
+                </div>
+            </div>
+            <div class="top-timer-group">
+                <div class="timer-row"><span id="timer-display">02:00</span></div>
+                <div class="timer-btns">
+                    <button onclick="togglePause()" id="pause-btn">⏸</button>
+                    <button onclick="stopGame()">⏹</button>
+                    <button onclick="showGuide()">❓</button>
+                </div>
+                <div class="logo-wrapper">
+                    <div class="signature-container">
+                        by
+                        <div class="logo-container">
+                            <div class="logo-text">
+                                <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+                            </div>
+                            <div class="sub-text">Desiring Angel Devil</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-display">
+            <div class="question-area" id="question-area"></div>
+            <div class="control-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:4px;">
+                <button class="ctrl-btn" onclick="toggleMemo()" style="width:32px; height:32px; border:1px solid #ccc; background:#f8f9fa; border-radius:5px; cursor:pointer;">📝</button>
+                <button class="ctrl-btn" id="hint-btn" onclick="giveHint()" style="width:32px; height:32px; border:1px solid #ccc; background:#f8f9fa; border-radius:5px; cursor:pointer;">💡</button>
+                <button class="ctrl-btn" onclick="restart(true)" style="width:32px; height:32px; border:1px solid #ccc; background:#f8f9fa; border-radius:5px; cursor:pointer;">🔄</button>
+                <button class="ctrl-btn" onclick="checkAnswer()" style="width:32px; height:32px; border:1px solid #ccc; background:#f8f9fa; border-radius:5px; cursor:pointer;">🎯</button>
+            </div>
+        </div>
+
+        <div id="card-bank" class="card-bank"></div>
+
+        <div id="records" style="margin-top:15px; background:#fff; padding:12px; border-radius:12px;">
+            <div style="font-weight:bold; border-bottom:2px solid #333; padding-bottom:5px; margin-bottom:8px; display:flex; justify-content:space-between;">
+                <span>🏆 최고기록 (Top 10)</span>
+                <button onclick="clearRecords()" style="font-size:10px; cursor:pointer;">삭제</button>
+            </div>
+            <div id="record-list"></div>
+        </div>
+    </div>
+</div>
+
+<div id="memo-pad">
+    <div id="memo-header"><span>MEMO</span><span onclick="toggleMemo()" style="cursor:pointer">✖</span></div>
+    <div style="padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <div id="memo-colors" style="display:none; gap:10px;">
+            <button onclick="memoColor='red'" style="width:25px; height:15px; background:red; border:none;"></button>
+            <button onclick="memoColor='blue'" style="width:25px; height:15px; background:blue; border:none;"></button>
+        </div>
+        <div id="memo-grid" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:2px;"></div>
+        <button onclick="clearMemo()" style="width:100%; font-size:10px;">초기화</button>
+    </div>
+</div>
+
+<script>
+    const patterns = [[1,1,1,1,0,1,1,0,1,1,0,1,1,1,1],[0,0,1,0,0,1,0,0,1,0,0,1,0,0,1],[1,1,1,0,0,1,1,1,1,1,0,0,1,1,1],[1,1,1,0,0,1,1,1,1,0,0,1,1,1,1],[1,0,1,1,0,1,1,1,1,0,0,1,0,0,1],[1,1,1,1,0,0,1,1,1,0,0,1,1,1,1],[1,1,1,1,0,0,1,1,1,1,0,1,1,1,1],[1,1,1,0,0,1,0,0,1,0,0,1,0,0,1],[1,1,1,1,0,1,1,1,1,1,0,1,1,1,1],[1,1,1,1,0,1,1,1,1,0,0,1,1,1,1]];
+    let curVer = 'v1', initialTime = 120, timeLeft = 120, timer = null, isPaused = false;
+    let targets = [], pool = [], select = [[],[],[]], activeIdx = 0;
+    let memoColor = 'red', memoData = new Array(15).fill(0);
+
+    let initialDist = 0;
+    let currentZoom = 1.0;
+    const zoomContainer = document.getElementById('zoom-container');
+
+    window.addEventListener('touchstart', e => {
+        if (e.touches.length === 2) {
+            initialDist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
+        }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', e => {
+        if (e.touches.length === 2) {
+            e.preventDefault();
+            const dist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
+            const factor = dist / initialDist;
+            currentZoom = Math.min(Math.max(0.5, currentZoom * factor), 2.0);
+            zoomContainer.style.transform = `scale(${currentZoom})`;
+            initialDist = dist;
+        }
+    }, { passive: false });
+
+    function adjTime(v) { initialTime = Math.max(10, initialTime + v); document.getElementById('time-val').innerText = initialTime; }
+    function setVer(v, btn) { curVer = v; document.querySelectorAll('.mode-btn').forEach(b => b.style.background = '#fff'); if(btn) btn.style.background = '#e7f3ff'; }
+    function quickChange(v) { if(confirm(`${v.toUpperCase()} 모드로 변경하시겠습니까?`)) { curVer = v; restart(); } }
+    function applySettings() { document.getElementById('modal-overlay').style.display='none'; restart(); }
+
+    function restart() {
+        clearInterval(timer); activeIdx = 0; select = [[],[],[]]; timeLeft = initialTime; isPaused = false;
+        const nums = [...Array(10).keys()].sort(() => Math.random() - 0.5);
+        if(curVer.startsWith('v1')) { targets = [nums[0], nums[1], nums[2]]; genV1(); }
+        else { targets = [nums[0], nums[1]]; genV2(); }
+        render(); renderRecords(); clearMemo(); startTimer();
+    }
+
+    function startTimer() {
+        timer = setInterval(() => {
+            if(!isPaused) {
+                timeLeft--;
+                const m = Math.floor(timeLeft/60).toString().padStart(2,'0'), s = (timeLeft%60).toString().padStart(2,'0');
+                document.getElementById('timer-display').innerText = `${m}:${s}`;
+                if(timeLeft <= 0) { clearInterval(timer); alert("시간 종료!"); location.reload(); }
+            }
+        }, 1000);
+    }
+
+    function togglePause() { isPaused = !isPaused; document.getElementById('pause-btn').innerText = isPaused ? '▶' : '⏸'; }
+    function stopGame() { if(confirm("중단하시겠습니까?")) location.reload(); }
+
+    function genV1() {
+        let all = [];
+        targets.forEach((t, tidx) => {
+            let pxs = patterns[t].map((v,i)=>v?i:-1).filter(v=>v!==-1).sort(()=>Math.random()-0.5);
+            let p = [[],[],[]]; pxs.forEach((px,i) => p[i%3].push(px));
+            p.forEach(l => { let d = new Array(15).fill(0); l.forEach(x=>d[x]=1); all.push({data:d, tidx}); });
+        });
+        while(all.length < 15) { let rd = new Array(15).fill(0).map(()=>Math.random()>0.85?1:0); if(rd.includes(1)) all.push({data:rd, tidx:-1}); }
+        pool = all.sort(()=>Math.random()-0.5);
+    }
+
+    function genV2() {
+        const ov = curVer === 'v2o';
+        const s1 = makeV2Set(targets[0], 'white', ov);
+        const s2 = makeV2Set(targets[1], 'gray', ov);
+        pool = [];
+        for(let i=0; i<3; i++) { pool.push(s1.r[i]); pool.push(s2.r[i]); }
+        for(let i=0; i<3; i++) { pool.push(s1.b[i]); pool.push(s2.b[i]); }
+    }
+
+    function makeV2Set(num, bg, ov) {
+        const t = patterns[num];
+        let r = Array.from({length:3},()=>new Array(15).fill(0)), b = Array.from({length:3},()=>new Array(15).fill(0));
+        for(let i=0; i<15; i++) {
+            if(t[i]) {
+                let rc = (ov && Math.random() > 0.5) ? 2 : 1;
+                let bc = rc - 1;
+                let rCards = [0, 1, 2].sort(() => Math.random() - 0.5);
+                for(let j=0; j<rc; j++) r[rCards[j]][i] = 1;
+                let bCards = [0, 1, 2].sort(() => Math.random() - 0.5);
+                for(let j=0; j<bc; j++) b[bCards[j]][i] = 1;
+            } else if(Math.random() > 0.7) {
+                let s = Math.floor(Math.random()*3); r[s][i]=1; b[s][i]=1;
+            }
+        }
+        return { r: r.map(d=>({data:d, type:'red-p', bg})), b: b.map(d=>({data:d, type:'blue-p', bg})) };
+    }
+
+    function render() {
+        document.querySelectorAll('#mode-shortcuts button').forEach(btn => {
+            if(btn.dataset.mode === curVer) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+
+        const isV1 = curVer.startsWith('v1');
+        const qArea = document.getElementById('question-area');
+        qArea.innerHTML = '';
+        if(isV1) {
+            for(let i=0; i<3; i++) {
+                const s = document.createElement('div');
+                s.className = `slot ${i===activeIdx?'active'+i:''}`;
+                if(curVer==='v1h' && i===2) s.innerHTML = "<b style='font-size:30px;'>?</b>";
+                /* --- 문제 카드 내부 패턴 크기 확대 (22 -> 45) --- */
+                else s.innerHTML = drawMini(patterns[targets[i]], 45, '#333');
+                s.onclick = () => { activeIdx = i; render(); };
+                qArea.appendChild(s);
+            }
+        } else {
+            qArea.innerHTML = `<div style="display:flex; gap:10px;"><input type="number" id="ans0" placeholder="W" style="width:50px; height:40px; text-align:center; font-size:20px; border:2px solid #333;"><input type="number" id="ans1" placeholder="G" style="width:50px; height:40px; text-align:center; font-size:20px; border:2px solid #333; background:#cfd8dc;"></div>`;
+        }
+        const bank = document.getElementById('card-bank');
+        bank.className = `card-bank ${isV1?'v1-layout':'v2-layout'}`;
+        bank.innerHTML = '';
+        pool.forEach((c, idx) => {
+            const el = document.createElement('div');
+            el.className = `card bg-${c.bg||'white'} ${c.type||'black-p'}`;
+            select.forEach((s,i) => { if(s.includes(idx)) el.classList.add('selected', `sel${i}`); });
+            el.innerHTML = `<div class="mini-grid">${c.data.map(v=>`<div class="mpx ${v?'on':''}"></div>`).join('')}</div>`;
+            if(isV1) el.onclick = () => {
+                let sIdx = select[activeIdx].indexOf(idx);
+                if(sIdx > -1) select[activeIdx].splice(sIdx, 1);
+                else { select.forEach(s => { let f = s.indexOf(idx); if(f>-1) s.splice(f,1); }); select[activeIdx].push(idx); }
+                render();
+            };
+            bank.appendChild(el);
+        });
+        document.getElementById('hint-btn').style.opacity = isV1 ? '1' : '0.2';
+    }
+
+    function drawMini(data, w, color) {
+        return `<div class="mini-grid" style="width:${w}px; gap:1px;">${data.map(v=>`<div class="mpx ${v?'on':''}" style="width:${w/3.5}px;height:${w/3.5}px;background:${v?color:'rgba(0,0,0,0.05)'}"></div>`).join('')}</div>`;
+    }
+
+    function showGuide() {
+        const gContent = document.getElementById('g-content');
+        document.getElementById('guide-modal').style.display = 'flex';
+        const drawS = (data, type) => `<div class="card ${type}" style="display:inline-block; margin:2px;"><div class="mini-grid" style="width:36px; gap:1px;">${data.map(v=>{
+            let c = (v >= 1) ? 'on' : '';
+            let txt = (v > 1) ? v : '';
+            return `<div class="mpx ${c}" style="width:11px; height:11px;">${txt}</div>`;
+        }).join('')}</div></div>`;
+        const p8 = [1,1,1, 1,0,1, 1,1,1, 1,0,1, 1,1,1], p8_1 = [1,1,1, 0,0,0, 0,0,0, 0,0,0, 0,0,0], p8_2 = [0,0,0, 1,0,1, 1,1,1, 0,0,0, 0,0,0], p8_3 = [0,0,0, 0,0,0, 0,0,0, 1,0,1, 1,1,1];
+        const target_pattern = [1,1,1, 0,0,1, 1,1,1, 1,0,0, 1,1,1], r_sum_v2 = [1,1,1, 1,1,1, 1,1,1, 1,1,1, 1,1,1], b_sum_v2 = [0,0,0, 1,1,0, 0,0,0, 0,1,1, 0,0,0];
+        const r_sum_v2o = [3,3,3, 1,1,1, 1,1,1, 1,1,1, 2,2,2], b_sum_v2o = [2,2,2, 1,1,0, 0,0,0, 0,1,1, 1,1,1];
+        if(curVer.startsWith('v1')) { gContent.innerHTML = `<div class="g-step"><b>V1 합치기: 3장의 카드를 찾아 숫자를 만듭니다.</b></div>${drawS(p8_1,'black-p')} + ${drawS(p8_2,'black-p')} + ${drawS(p8_3,'black-p')} <div style="margin:10px 0;">⬇</div> 결과: ${drawS(p8,'black-p')} ➡ <b>숫자 8</b>`; }
+        else if(curVer === 'v2') { gContent.innerHTML = `<div class="g-step"><b>V2 빼기: 빨강합 - 파랑합</b></div><div>${drawS(r_sum_v2,'red-p')} - ${drawS(b_sum_v2,'blue-p')} = ${drawS(target_pattern,'black-p')} (숫자 2)</div>`; }
+        else { gContent.innerHTML = `<div class="g-step"><b>V2O 중첩: 색상은 같으나 숫자가 써진 칸은 중첩된 상태입니다.</b></div><div style="font-size:14px; margin-bottom:5px;">빨강(3) - 파랑(2) = 빨강(1)이 남음</div><div>빨강합: ${drawS(r_sum_v2o,'red-p')}</div><div>파랑합: ${drawS(b_sum_v2o,'blue-p')}</div><div style="margin:10px 0;">⬇</div><div>결과: ${drawS(target_pattern,'black-p')} ➡ <b>숫자 2</b></div>`; }
+    }
+
+    const pad = document.getElementById('memo-pad');
+    const header = document.getElementById('memo-header');
+    let isDragging = false, startX, startY, currentX = 50, currentY = 150;
+    const onStart = (e) => { isDragging = true; const c = e.type.includes('touch')?e.touches[0]:e; startX = c.clientX-currentX; startY = c.clientY-currentY; };
+    const onMove = (e) => { if(!isDragging) return; const c = e.type.includes('touch')?e.touches[0]:e; currentX = c.clientX-startX; currentY = c.clientY-startY; pad.style.left = currentX+'px'; pad.style.top = currentY+'px'; };
+    header.addEventListener('mousedown', onStart); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', ()=>isDragging=false);
+    header.addEventListener('touchstart', onStart); window.addEventListener('touchmove', onMove); window.addEventListener('touchend', ()=>isDragging=false);
+
+    function toggleMemo() { pad.style.display = (pad.style.display==='none'||pad.style.display==='')?'block':'none'; document.getElementById('memo-colors').style.display = curVer.startsWith('v2')?'flex':'none'; renderMemo(); }
+    
+    function renderMemo() {
+        const g = document.getElementById('memo-grid'); g.innerHTML = '';
+        memoData.forEach((v, i) => {
+            const c = document.createElement('div'); c.style.cssText = "width:30px;height:30px;border:1px solid #ddd;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:bold;";
+            
+            /* --- 2. V1 메모 색상을 검정색으로 수정 --- */
+            if(v > 0) { 
+                c.style.background = curVer.startsWith('v1') ? 'black' : 'red'; 
+                c.style.color='#fff'; 
+                c.innerText = v>1?v:''; 
+            }
+            else if(v < 0) { c.style.background = 'blue'; c.style.color='#fff'; c.innerText = Math.abs(v)>1?Math.abs(v):''; }
+            
+            c.onclick = () => { 
+                if(curVer.startsWith('v1')) memoData[i] = memoData[i]?0:1; 
+                else { if(memoColor==='red') memoData[i] = memoData[i]>=3?0:memoData[i]+1; else memoData[i] = memoData[i]<=-3?0:memoData[i]-1; } 
+                renderMemo(); 
+            };
+            g.appendChild(c);
+        });
+    }
+    function clearMemo() { memoData.fill(0); renderMemo(); }
+
+    function checkAnswer() {
+        let win = false;
+        if(curVer.startsWith('v1')) {
+            win = select.every((s, i) => {
+                let res = new Array(15).fill(0);
+                s.forEach(ci => pool[ci].data.forEach((v,p)=>{if(v)res[p]=1}));
+                return JSON.stringify(res) === JSON.stringify(patterns[targets[i]]);
+            });
+        } else { win = (document.getElementById('ans0').value == targets[0] && document.getElementById('ans1').value == targets[1]); }
+        if(win) { alert("정답입니다! 🎉"); saveRecord(curVer, initialTime - timeLeft); restart(); } else alert("다시 확인해 보세요!");
+    }
+
+    function saveRecord(v, t) {
+        let r = JSON.parse(localStorage.getItem('px_records_final') || '[]');
+        r.push({v, t, d: new Date().toLocaleString()}); r.sort((a,b)=>a.t-b.t);
+        localStorage.setItem('px_records_final', JSON.stringify(r.slice(0,10))); renderRecords();
+    }
+    function renderRecords() {
+        const list = document.getElementById('record-list'); const r = JSON.parse(localStorage.getItem('px_records_final') || '[]');
+        list.innerHTML = r.map((x,i) => `<div style="display:flex; justify-content:space-between; font-size:12px; border-bottom:1px solid #eee; padding:3px 0;"><span>${i+1}. [${x.v}] ${x.t}초</span><button onclick="deleteRecord(${i})" style="border:none; color:red; background:none; cursor:pointer;">X</button></div>`).join('');
+    }
+    function deleteRecord(i) { let r = JSON.parse(localStorage.getItem('px_records_final') || '[]'); r.splice(i,1); localStorage.setItem('px_records_final', JSON.stringify(r)); renderRecords(); }
+    function clearRecords() { if(confirm("초기화할까요?")) { localStorage.removeItem('px_records_final'); renderRecords(); } }
+
+    function giveHint() {
+        if(!curVer.startsWith('v1')) return;
+        const allSelected = select.flat();
+        const targetIdx = pool.findIndex((c, i) => c.tidx === activeIdx && !allSelected.includes(i));
+        if(targetIdx !== -1) { 
+            const el = document.querySelectorAll('.card')[targetIdx]; 
+            el.style.setProperty('background', '#ffff00', 'important'); 
+            setTimeout(() => { el.style.removeProperty('background'); }, 800); 
+        }
+    }
+    renderRecords();
+</script>
+</body>
+</html>

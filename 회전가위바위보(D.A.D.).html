@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>회전! 가위바위보 by(D.A.D.)</title>
+  <style>
+    :root {
+      /* 배경색을 밝은 색으로 유지합니다. */
+      --bg: #f3f6fb; 
+      --card: #ffffff; 
+      --muted: #6b7280;
+      --accent: #2563eb; 
+      --trace: #fde68a; 
+      --final: #34d399; 
+      --lose: #f87171;
+      --cell: #ffffff;
+    }
+    html, body {
+      height: 100%; margin: 0;
+      font-family: Inter, "Noto Sans KR", system-ui, sans-serif;
+      /* 💡 배경색과 글자색 강제 적용 */
+      background: #f3f6fb !important; 
+      color: #0f172a !important;
+    }
+    .app { 
+        display: flex; 
+        gap: 18px; 
+        padding: 18px; 
+        flex-wrap: wrap; 
+        align-items: flex-start;
+        /* PC 레이아웃 고정을 위한 설정 */
+        max-width: 1100px;
+        margin: 0 auto;
+    }
+    .board-wrap { 
+        flex: 0 0 700px; 
+    }
+    
+    .right-col { 
+        display: flex; 
+        flex-direction: column; 
+        gap: 12px; 
+        width: 300px;
+        flex: 0 0 300px; 
+    }
+
+    /* --- 게임판 기본 스타일 (PC/가로보기) --- */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(7, 96px);
+      grid-template-rows: repeat(8, 96px);
+      gap: 6px;
+      padding: 12px;
+      /* 💡 게임판 배경색 강제 적용 */
+      background: linear-gradient(180deg,#ffffff,#fbfdff) !important;
+      border-radius: 12px;
+      border: 1px solid rgba(15,23,42,0.04);
+    }
+    
+    /* 💡 게임판 제목 스타일 (글자 크기 확대 및 강조) */
+    .board-title {
+        grid-column: 1 / span 3; 
+        grid-row: 1 / 2; 
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 35px; /* 기존 28px에서 38px로 대폭 확대 */
+        font-weight: 900; 
+        color: #1f2937; 
+        background: var(--cell); 
+        border-radius: 8px;
+        height: 96px; 
+        box-sizing: border-box;
+        letter-spacing: -1px; /* 글자가 커진 만큼 자간을 살짝 조절하여 세련되게 표시 */
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.05); /* 약간의 그림자로 입체감 부여 */
+    }
+    
+    .bcell {
+      /* 💡 셀 배경색 강제 적용 */
+      background: #ffffff !important; 
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column; 
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #cbd5e1;
+      user-select: none;
+      cursor: pointer;
+      box-sizing: border-box;
+      height: 96px;
+      width: 96px;
+    }
+    
+    /* 이모지 아래쪽 마진 추가 */
+    .bcell .emoji { 
+        font-size: 48px; 
+        line-height: 1; 
+        margin-bottom: 2px; 
+    }
+    
+    /* 모든 셀에 표시될 RPS 글씨 스타일 */
+    .bcell .rps-label {
+        font-size: 10px;
+        color: #94a3b8;
+        margin-top: 0; 
+        font-weight: 500;
+        text-align: center;
+        width: 100%;
+    }
+    
+    /* --- 시작셀/라벨 스타일 --- */
+    .bcell .label { 
+        font-size: 14px; 
+        margin-top: 6px; 
+        color: var(--muted); 
+        display: block; 
+    }
+    
+    /* 초기 0,3 시작 라벨은 굵고 크게 */
+    .bcell.start-03-initial .start-label { 
+        font-weight: 900; 
+        font-size: 18px; 
+        color: #2563eb; 
+    }
+    /* 0,3 주사위 굴린 후 라벨 */
+    .bcell.start-03-roll .bottom-label { 
+        font-size: 12px; 
+        font-weight: 500; 
+        color: #f97316;
+        margin-top: 2px;
+    }
+    /* 새로운 시작 셀 라벨 (이전 턴 최종 셀) */
+    .bcell.start-new .startcell-label { 
+        font-size: 12px; 
+        font-weight: 700; 
+        color: #16a34a;
+        margin-top: 2px;
+    }
+
+    /* 0,3 셀에만 적용되는 특별 스타일 */
+    .bcell.start-03-initial, .bcell.start-03-roll { 
+        outline: 3px dashed #60a5fa; 
+        background: #e0f2fe !important; 
+    }
+    /* 새로운 시작셀 스타일 (이전 턴 마지막 셀) */
+    .bcell.start-new { 
+        outline: 3px solid #16a34a; 
+        background: #dcfce7 !important;
+    }
+    
+    .bcell.trace { background: var(--trace) !important; box-shadow: 0 0 10px var(--trace); }
+    .bcell.final { background: var(--final) !important; color: #064e3b; }
+    .bcell.hidden-cell { background: transparent !important; border: none; cursor: default; pointer-events: none; }
+
+    /* --- 전개도 및 기능판 스타일 --- */
+    .panel-dice, .panel-score {
+      background: var(--card);
+      padding: 10px;
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(16,24,40,0.06);
+    }
+    /* 💡 전개도 십자가 모양 (PC/가로보기) - 새로운 레이아웃 */
+    .dice-map {
+      display: grid;
+      grid-template-columns: repeat(3, 90px); 
+      grid-template-rows: repeat(4, 90px); 
+      gap: 6px;
+      justify-content: center;
+      align-content: center;
+    }
+    .dice-map .empty { width: 90px; height: 90px; }
+    
+    /* 💡 새로운 전개도 위치 설정 */
+    .dice-cell[data-pos="back"] { grid-area: 1 / 2 / 2 / 3; }    /* 뒤 */
+    .dice-cell[data-pos="left"] { grid-area: 2 / 1 / 3 / 2; }    /* 좌 */
+    .dice-cell[data-pos="bottom"] { grid-area: 2 / 2 / 3 / 3; }  /* 바닥 */
+    .dice-cell[data-pos="right"] { grid-area: 2 / 3 / 3 / 4; }   /* 우 */
+    .dice-cell[data-pos="front"] { grid-area: 3 / 2 / 4 / 3; }   /* 앞 */
+    .dice-cell[data-pos="up"] { grid-area: 4 / 2 / 5 / 3; }      /* 위 (맨 아래) */
+
+    .dice-cell {
+      background: var(--cell);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #e6eefb;
+      height: 90px; 
+      width: 90px;
+      box-sizing: border-box;
+      transition: background 0.1s ease;
+    }
+    .dice-cell .symbol { font-size: 36px; } 
+    .dice-cell .label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .dice-cell .symbol.hidden, .dice-cell .label.hidden { visibility: hidden; }
+    
+    /* 💡 바닥면(bottom) 하이라이트 */
+    .dice-cell[data-pos="bottom"] { 
+        background: #fffbe6 !important; 
+        border: 3px solid #fbbf24 !important;
+        box-shadow: 0 0 8px rgba(251, 191, 36, 0.5); 
+    }
+
+    /* 힌트 모드일 때 힌트 대상 하이라이트 (바닥면/center) */
+    .dice-cell.hint-highlight { 
+      border: 3px solid #f97316 !important; 
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.5); 
+      background: #fff7ed !important; 
+    }
+
+    .dice-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: center; flex-wrap: wrap; }
+    .small-btn { padding: 6px 8px; border-radius: 8px; border: 0; background: #efefef; color: #111; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .score-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #fff; border-radius: 8px; border: 1px solid #eef2ff; }
+    .score-row.active { background: #dbeafe; }
+    .log { background: #fff; padding: 8px; border-radius: 8px; border: 1px solid #eef2ff; max-height: 120px; overflow: auto; white-space: pre-wrap; font-size: 13px; }
+    .log p { margin: 6px 0; }
+    
+    /* --- 팝업 규칙창 스타일 (주사위흔적게임 스타일 반영) --- */
+    .rule-popup {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background-color: rgba(0, 0, 0, 0.8);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 10000; /* 모든 요소 위에 표시 */
+        color: #ddd; /* 밝은 회색 텍스트 */
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 0.3s;
+        cursor: pointer; /* 클릭해서 닫기 유도 */
+    }
+    .rule-popup.visible {
+        visibility: visible;
+        opacity: 1;
+    }
+    .rule-content {
+        background-color: #333;
+        border: 5px solid #FFD700;
+        padding: 25px 35px;
+        border-radius: 10px;
+        max-width: 500px;
+        max-height: 90vh;
+        overflow-y: auto;
+        box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        font-size: 14px;
+        line-height: 1.6;
+        cursor: default; /* 콘텐츠 내부 클릭은 기본 커서로 */
+    }
+    .rule-content h2 {
+        margin-top: 0;
+        color: #FFD700;
+        text-align: center;
+        font-size: 24px;
+        border-bottom: 1px solid #FFD700;
+        padding-bottom: 10px;
+        margin-bottom: 20px;
+    }
+    /* 규칙 목록 스타일 조정 */
+    .rule-content .rule-list { 
+        list-style: none;
+        padding: 0;
+        margin: 0 0 20px 0;
+        font-size: 15px;
+        line-height: 1.4;
+    }
+    .rule-content li {
+        margin-bottom: 10px;
+        background: #444; /* 배경색 추가 */
+        padding: 10px;
+        border-radius: 5px;
+        border-left: 3px solid #FFD700; /* 강조선 */
+        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    }
+    .rule-content strong {
+        color: var(--final); /* 강조색을 기존 게임의 final 색상으로 변경 */
+    }
+    .step-title {
+        font-weight: 700;
+        color: #FFD700;
+        display: block;
+        margin-bottom: 3px;
+    }
+    .close-hint {
+        margin-top: 20px;
+        text-align: center;
+        font-size: 12px;
+        color: #a8a8a8;
+    }
+    
+    /* 모바일 레이아웃 조정 */
+    @media(max-width:900px){
+        .app { 
+            flex-direction: column; 
+            padding: 8px; 
+            gap: 8px;
+            max-width: 100%;
+        }
+        .board-wrap { width: 100%; order: 1; flex: 1 1 auto; }
+        .right-col { 
+            width: 100%; 
+            order: 2; 
+            flex-direction: row; 
+            flex-wrap: nowrap;
+            gap: 8px;
+            flex: 1 1 auto;
+        }
+        
+        .panel-dice { flex: 1 1 50%; min-width: 120px; }
+        .panel-score { flex: 1 1 50%; }
+
+        /* 좁은 화면에서 게임판 크기 조정 */
+        .board { 
+            grid-template-columns: repeat(7, 1fr); 
+            grid-template-rows: repeat(8, 1fr); 
+            gap: 3px; 
+            padding: 6px; 
+            width: 100%; 
+            aspect-ratio: 7 / 8.5; 
+        }
+        
+        .board-title {
+            font-size: 35px; 
+            height: 100%;
+        }
+        
+        .bcell {
+            height: 100%;
+            width: 100%;
+            min-height: 40px; 
+            border-width: 1px;
+        }
+        
+        .bcell .emoji { 
+            font-size: 24px; 
+            margin-bottom: 1px;
+        } 
+        
+        .bcell .rps-label { 
+            display: block !important; 
+            font-size: 8px; 
+            margin-top: 0; 
+        }
+
+        /* 좁은 화면에서 전개도 크기 조정 */
+        .dice-map { 
+            grid-template-columns: repeat(6, 1fr); 
+            grid-template-rows: repeat(1, 1fr);
+            aspect-ratio: 6/1.5;
+            gap: 4px;
+            padding-top: 5px;
+            padding-bottom: 5px;
+        }
+        .dice-cell {
+            height: 100%;
+            min-height: 50px;
+            width: 100%;
+            flex-direction: column; 
+            gap: 2px;
+        }
+        .dice-cell .symbol { font-size: 20px; }
+        .dice-cell .label { font-size: 10px; margin-top: 0; }
+        .dice-map .empty { display: none; }
+        .dice-actions { flex-wrap: wrap; }
+        
+        /* 모바일 팝업 */
+        .rule-content {
+          width: 95%;
+          padding: 15px;
+        }
+        .rule-content .rule-list { font-size: 14px; }
+        
+        /* 💡 로고가 right-col의 내부 요소로 배치되도록 수정 */
+        .signature-container {
+            justify-content: center; /* 모바일에서 가운데 정렬 */
+            /* 모바일 레이아웃에 맞게 마진 조정 */
+            margin: 0 !important; 
+            padding: 8px 0;
+        }
+    }
+        /* ---------------------------------------------------------------------- */
+    /* --- by D.A.D. Logo Minimal 스타일 (70% 스케일 적용) --- */
+    
+    .signature-container {
+        display: flex; 
+        align-items: center; 
+        color: #DDD; 
+        font-size: 16px; 
+        font-weight: bold;
+        font-family: Georgia, 'Times New Roman', Times, serif; 
+        
+        width: 100%;
+        justify-content: flex-end; 
+
+        /* 💡 스케일 적용: 전체를 40%로 축소 */
+        transform: scale(0.4);
+        /* 💡 축소 기준점을 오른쪽 중심으로 설정하여 레이아웃 정렬 유지 */
+        transform-origin: right center;
+        /* 💡 스케일로 인해 생기는 빈 공간(여백)을 보정 */
+        margin: 5px 0 -10px 0 !important; 
+    }
+
+    .logo-container {
+        background-color: #000; 
+        border: 1px solid #1a1a1a; 
+        display: inline-flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 0px 5px; 
+        margin-left: 5px;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); 
+    }
+
+    .logo-text {
+        font-size: 40px; 
+        font-weight: bold;
+        color: #FFD700; 
+        margin: 0; 
+        line-height: 1; 
+        text-shadow: 
+            0 0 7px #FF00FF, 
+            0 0 15px #FFD700; 
+    }
+    
+    .initial {
+        letter-spacing: 12px; 
+        display: inline-block; 
+        margin-right: -13px; 
+    }
+    
+    .dot {
+        margin: 0;
+        padding: 0;
+        display: inline-block; 
+        position: relative;
+        top: -5px; 
+        font-size: 35px; 
+        line-height: 1;
+    }
+
+    .sub-text {
+        font-size: 8px; 
+        color: #a8a8a8; 
+        letter-spacing: 1px;
+        margin-top: 2px; 
+        margin-bottom: 0;
+        line-height: 1;
+    }
+    /* --- 로고 스타일 끝 --- */
+
+
+
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="board-wrap">
+      <div id="board" class="board"></div>
+    </div>
+    <div class="right-col">
+      <div class="panel-dice">
+        <h3>주사위 전개도</h3>
+        <div id="diceMap" class="dice-map"></div>
+        <div class="dice-actions">
+          <button id="hideDice" class="small-btn">숨기기</button>
+          <button id="refreshDice" class="small-btn">새로고침</button>
+          <button id="hintDice" class="small-btn">힌트 보이기</button> 
+          <button id="resetAll" class="small-btn">초기화</button>
+          <button id="showRules" class="small-btn" style="background:var(--accent); color:#fff;">규칙 보기</button>
+        </div>
+      </div>
+      <div class="panel-score">
+        <div class="score-row" id="rowA"><div>A팀</div><div id="scoreA">0</div></div>
+        <div class="score-row" id="rowB"><div>B팀</div><div id="scoreB">0</div></div>
+        <div class="score-row"><div>현재 턴</div><div id="currentTurn">A팀</div></div>
+        
+        <div class="score-row">
+            <div>난이도</div>
+            <div>
+              <select id="diceRange">
+                <option value="easy">쉬움 (1~2칸)</option>
+                <option value="medium" selected>보통 (3~5칸)</option>
+                <option value="hard">어려움 (6~7칸)</option>
+              </select>
+            </div>
+        </div>
+
+        <div class="score-row">
+          <div>제한시간</div>
+          <div>
+            <select id="timer">
+              <option value="20">20초</option>
+              <option value="30">30초</option>
+              <option value="40">40초</option>
+              <option value="0" selected>무제한</option>
+            </select>
+            <span id="timerDisplay"></span>
+          </div>
+        </div>
+        
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+          <button id="rollBtn" class="small-btn" style="background:var(--accent);color:#fff">이동칸 선택</button>
+          <div id="lastRoll">-</div>
+          <div>선택: <span id="selCount">0</span>/<span id="selTotal">-</span></div>
+        </div>
+        
+        <div class="signature-container" style="margin: 12px 0;">
+            by
+            <div class="logo-container">
+                <div class="logo-text">
+                    <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+                </div>
+                <div class="sub-text">Desiring Angel Devil</div>
+            </div>
+        </div>
+        
+        <div style="font-weight:700; margin-top: 12px;">결과 로그</div>
+        <div id="log" class="log"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <div id="rulesModal" class="rule-popup">
+      <div class="rule-content">
+          <h2>회전! 가위바위보 <br>핵심 규칙</h2>
+          
+          <ul class="rule-list">
+              <li>
+                  <span class="step-title">① 시작 위치 및 주사위</span>
+                  게임은 **중앙 상단의 시작 셀(0,3)**에서 시작하며, 이전 턴의 **마지막 위치**가 다음 턴의 새로운 시작 위치가 됩니다. 주사위의 **바닥면** 값이 다음 대결을 결정합니다.
+              </li>
+              <li>
+                  <span class="step-title">② 주사위 회전 (핵심 규칙)</span>
+                  주사위는 이동 경로를 따라 **매 칸마다 회전**하며, 바닥면의 가위바위보 값이 **실시간으로 변경**됩니다.
+              </li>
+              <li>
+                  <span class="step-title">③ 이동칸 선택 및 경로 선택</span>
+                  '이동칸 선택' 버튼으로 총 칸 수(1~7칸)를 결정한 후, 현재 위치에서 **가로 또는 세로 직선** 경로를 연속적으로 클릭하여 선택합니다.
+              </li>
+              <li>
+                  <span class="step-title">④ 대결 및 턴 종료</span>
+                  정확히 이동칸 수만큼 경로를 선택하면 이동/회전 후, 최종 바닥면과 도착 칸의 값으로 **승(+1), 무(0), 패(-1)를 결정합니다.**
+              </li>
+          </ul>
+          
+          <p class="close-hint">화면 아무 곳이나 클릭하거나 ESC키를 누르면 팝업이 닫힙니다.</p>
+      </div>
+  </div>
+  <script>
+    const RPS_values = ['가위','바위','보'];
+    const RPS_emoji = {'가위':'✌️','바위':'✊','보':'✋'};
+    const RPS_beats = {'가위':'보','바위':'가위','보':'바위'};
+
+    // DOM 요소
+    const boardEl = document.getElementById('board');
+    const diceMapEl = document.getElementById('diceMap');
+    const rollBtn = document.getElementById('rollBtn');
+    const lastRollEl = document.getElementById('lastRoll');
+    const selCountEl = document.getElementById('selCount');
+    const selTotalEl = document.getElementById('selTotal');
+    const logEl = document.getElementById('log');
+    const scoreAEl = document.getElementById('scoreA');
+    const scoreBEl = document.getElementById('scoreB');
+    const currentTurnEl = document.getElementById('currentTurn');
+    const hideDiceBtn = document.getElementById('hideDice');
+    const refreshDiceBtn = document.getElementById('refreshDice');
+    const hintDiceBtn = document.getElementById('hintDice');
+    const resetAllBtn = document.getElementById('resetAll');
+    const timerSel = document.getElementById('timer');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const diceRangeSel = document.getElementById('diceRange');
+    
+    // 💡 팝업 규칙창 DOM 요소
+    const rulesModal = document.getElementById('rulesModal');
+    const showRulesBtn = document.getElementById('showRules');
+
+    // 💡 힌트 버튼 초기 색상 설정
+    hintDiceBtn.style.background = '#efefef';
+    hintDiceBtn.style.color = '#111';
+
+    // 게임 상태 변수
+    const ROWS = 8, COLS = 7;
+    let grid = [];
+    let startPos = {r:0,c:3}; 
+    const initialStartPos = {r:0,c:3}; 
+    let lastDice = null; 
+    let currentTurn = 'A';
+    let scores = {A:0,B:0};
+    let selectedPath = [];
+    let locked = false;
+    let timerInterval = null;
+    let timerAmount = 0; 
+    
+    let currentDiceRange = diceRangeSel.value;
+    let currentTimerValue = parseInt(timerSel.value);
+    
+    // 주사위 면 정의 (Index 매핑: 0:Up, 1:Left, 2:Front, 3:Right, 4:Back, 5:Bottom)
+    let initialDiceMapValues = []; 
+    let currentDiceMapValues = []; 
+    let isHintMode = false;
+
+    // --- 유틸리티 함수 ---
+    function pushLog(text){
+      const p = document.createElement('p');
+      p.textContent = text;
+      logEl.prepend(p);
+      while(logEl.childElementCount > 5) logEl.removeChild(logEl.lastChild);
+    }
+
+    function updateScoreDisplay(){
+      scoreAEl.textContent = scores.A;
+      scoreBEl.textContent = scores.B;
+    }
+
+    function updateTurnHighlight(){
+      document.getElementById('rowA').classList.toggle('active', currentTurn === 'A');
+      document.getElementById('rowB').classList.toggle('active', currentTurn === 'B');
+    }
+
+    function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+    function rpsCompare(a,b){
+      if(!a || !b) return 0;
+      if(a===b) return 0;
+      if(a==='가위' && b==='보') return 1;
+      if(a==='보' && b==='바위') return 1;
+      if(a==='바위' && b==='가위') return 1;
+      return -1;
+    }
+
+    function selectedContains(r,c){
+      return selectedPath.some(p=>p.r===r && p.c===c);
+    }
+
+    function getDiceBottomRPS() {
+        return currentDiceMapValues.length === 6 ? currentDiceMapValues[5] : null;
+    }
+    
+    // --- 주사위 회전 로직 ---
+    function rollDice(direction) {
+        const old = currentDiceMapValues;
+        const newValues = new Array(6);
+
+        switch (direction) {
+            case 'North': 
+                // 위로 굴러감 (뒤로 굴러가는 회전)
+                newValues[0] = old[2]; newValues[2] = old[5]; newValues[5] = old[4]; newValues[4] = old[0]; 
+                newValues[1] = old[1]; newValues[3] = old[3]; 
+                break;
+                
+            case 'South': 
+                // 아래로 굴러감 (앞으로 굴러가는 회전)
+                newValues[0] = old[4]; newValues[4] = old[5]; newValues[5] = old[2]; newValues[2] = old[0]; 
+                newValues[1] = old[1]; newValues[3] = old[3]; 
+                break;
+
+            case 'East': 
+                // 우로 굴러감
+                newValues[0] = old[1]; newValues[1] = old[5]; newValues[5] = old[3]; newValues[3] = old[0]; 
+                newValues[2] = old[2]; newValues[4] = old[4];
+                break;
+
+            case 'West': 
+                // 좌로 굴러감
+                newValues[0] = old[3]; newValues[3] = old[5]; newValues[5] = old[1]; newValues[1] = old[0];
+                newValues[2] = old[2]; newValues[4] = old[4];
+                break;
+                
+            default:
+                return old;
+        }
+        
+        currentDiceMapValues = newValues; 
+        
+        if (isHintMode) { 
+             updateDiceMapDisplay(currentDiceMapValues);
+        }
+        
+        return newValues;
+    }
+
+    // --- 디스플레이 로직 ---
+    function updateCellDisplay(r, c){
+        const el = boardEl.querySelector(`.bcell[data-r="${r}"][data-c="${c}"]`);
+        if(!el) return;
+        
+        el.className = 'bcell'; 
+        const g = grid[r][c];
+        
+        if(g === null && r===0 && [4,5,6].includes(c)) { 
+            el.className = 'bcell hidden-cell';
+            el.innerHTML = '';
+            return;
+        }
+        if(g === null) return; 
+
+        const emoji = g.emoji;
+        const name = g.name;
+        
+        if (r === initialStartPos.r && c === initialStartPos.c) { // (0,3) 셀
+            if (lastDice === null && !currentDiceMapValues.length) {
+                el.classList.add('start-03-initial');
+                el.innerHTML = `<div class="emoji" style="font-size:0;height:0;"></div><div class="rps-label" style="display:none"></div><div class="label start-label">시작</div>`;
+            } else {
+                const bottomRPS = isHintMode ? getDiceBottomRPS() : initialDiceMapValues[5]; 
+                const bottomEmoji = RPS_emoji[bottomRPS] || '❓';
+                el.classList.add('start-03-roll');
+                el.innerHTML = `<div class="emoji">${bottomEmoji}</div><div class="rps-label">${bottomRPS || '알 수 없음'}</div><div class="label bottom-label">바닥면</div>`;
+            }
+        } else if (r === startPos.r && c === startPos.c) {
+            el.classList.add('start-new');
+            el.innerHTML = `<div class="emoji">${emoji}</div><div class="rps-label">${name}</div><div class="label startcell-label">시작셀</div>`;
+        } else {
+            el.innerHTML = `<div class="emoji">${emoji}</div><div class="rps-label">${name}</div>`;
+        }
+    }
+
+    function revertAllMarksExceptStart(){
+      document.querySelectorAll('.bcell').forEach(el=>{
+        const r = Number(el.dataset.r), c = Number(el.dataset.c);
+        updateCellDisplay(r, c); 
+      });
+    }
+
+    function updateSelectionVisual(){
+      document.querySelectorAll('.bcell').forEach(el=>{
+        const r = Number(el.dataset.r), c = Number(el.dataset.c);
+        if((r === initialStartPos.r && c === initialStartPos.c) || (r === startPos.r && c === startPos.c)) return; 
+        el.classList.remove('trace', 'final');
+      });
+      selectedPath.forEach(p=>{
+        const el = boardEl.querySelector(`.bcell[data-r="${p.r}"][data-c="${p.c}"]`);
+        if(el) el.classList.add('trace');
+      });
+    }
+
+    function updateDiceMapDisplay(values){
+      const positions = ['up', 'left', 'front', 'right', 'back', 'bottom'];
+      
+      positions.forEach((pos, index) => {
+          const cell = diceMapEl.querySelector(`.dice-cell[data-pos="${pos}"]`);
+          if(cell && values[index]){
+              const name = values[index];
+              cell.dataset.name = name;
+              cell.querySelector('.symbol').textContent = RPS_emoji[name];
+              cell.querySelector('.label').textContent = name;
+              
+              cell.classList.remove('hint-highlight');
+              if (isHintMode && pos === 'bottom') {
+                 cell.classList.add('hint-highlight');
+              }
+          }
+      });
+      
+      if(document.body.contains(boardEl) && (lastDice !== null || isHintMode)){
+          updateCellDisplay(initialStartPos.r, initialStartPos.c);
+      }
+    }
+
+    // --- 경로 계산 및 실행 ---
+    function getLinePath(start, end) {
+        const path = [];
+        const dr = end.r - start.r;
+        const dc = end.c - start.c;
+        const absDr = Math.abs(dr);
+        const absDc = Math.abs(dc);
+
+        if (absDr !== 0 && absDc !== 0) return null; 
+
+        if (absDr > 0) {
+            const step = dr > 0 ? 1 : -1;
+            for (let r = start.r + step; r !== end.r + step; r += step) {
+                if (r < 0 || r >= ROWS || grid[r][start.c] === null || selectedContains(r, start.c)) return null;
+                path.push({r: r, c: start.c});
+            }
+        } else if (absDc > 0) {
+            const step = dc > 0 ? 1 : -1;
+            for (let c = start.c + step; c !== end.c + step; c += step) {
+                if (c < 0 || c >= COLS || grid[start.r][c] === null || selectedContains(start.r, c)) return null;
+                path.push({r: start.r, c: c});
+            }
+        }
+        return path;
+    }
+
+    async function doExecutePath(path){
+      clearInterval(timerInterval);
+      timerDisplay.textContent = '';
+      
+      locked = true;
+      pushLog(`${currentTurn}팀 이동 시작 (${path.length}칸)`);
+
+      let currentR = startPos.r;
+      let currentC = startPos.c;
+      
+      for(let i=0;i<path.length;i++){
+        const p = path[i];
+        
+        let direction = '';
+        if (p.r > currentR) direction = 'South'; 
+        else if (p.r < currentR) direction = 'North'; 
+        else if (p.c > currentC) direction = 'East';
+        else if (p.c < currentC) direction = 'West';
+        
+        if (direction) {
+            rollDice(direction); 
+            if (isHintMode) {
+                updateCellDisplay(initialStartPos.r, initialStartPos.c); 
+            }
+        }
+
+        const el = boardEl.querySelector(`.bcell[data-r="${p.r}"][data-c="${p.c}"]`);
+        if(el) {
+            el.classList.add('trace');
+            await sleep(400); 
+            if(i !== path.length -1){
+              el.classList.remove('trace');
+            }
+        }
+        
+        currentR = p.r;
+        currentC = p.c;
+      }
+      
+      if (isHintMode) {
+        updateDiceMapDisplay(currentDiceMapValues); 
+      }
+      
+      const final = path[path.length -1];
+      const finalEl = boardEl.querySelector(`.bcell[data-r="${final.r}"][data-c="${final.c}"]`);
+      if(finalEl){
+        finalEl.classList.remove('trace');
+        finalEl.classList.add('final'); 
+      }
+      
+      const finalDiceBottom = getDiceBottomRPS();
+      const finalVal = grid[final.r][final.c].name; 
+      const res = rpsCompare(finalDiceBottom, finalVal);
+
+      const finalEmoji = RPS_emoji[finalVal];
+      const finalDiceEmoji = RPS_emoji[finalDiceBottom];
+      pushLog(`⚔️ 대결: 주사위 바닥 ${finalDiceEmoji} vs. 도착 ${finalEmoji}`);
+
+      if(res === 1){
+        scores[currentTurn] += 1;
+        pushLog(`${currentTurn}팀 승리 (+1점)`);
+      } else if(res === 0){
+        pushLog('무승부 (0점)');
+      } else {
+        scores[currentTurn] -= 1;
+        pushLog(`${currentTurn}팀 패배 (-1점)`);
+      }
+
+      updateScoreDisplay();
+      await sleep(500);
+
+      // 턴 종료 및 상태 초기화
+      startPos = {r: final.r, c: final.c}; 
+      
+      currentTurn = currentTurn === 'A' ? 'B' : 'A';
+      currentTurnEl.textContent = currentTurn + '팀';
+      updateTurnHighlight();
+      lastDice = null;
+      lastRollEl.textContent = '-';
+      selectedPath = [];
+      selCountEl.textContent = '0';
+      selTotalEl.textContent = '-';
+      locked = false;
+      
+      revertAllMarksExceptStart(); 
+      updateCellDisplay(initialStartPos.r, initialStartPos.c); 
+    }
+    
+    // --- 타이머 및 턴 종료 관련 함수 ---
+    
+    function resetMoveSelection(source = '설정 변경') {
+        if (lastDice !== null) {
+            clearInterval(timerInterval);
+            timerDisplay.textContent = timerAmount > 0 ? ` (${timerAmount}s)` : '';
+
+            pushLog(`⚙️ ${source}으로 인해 이동칸 선택이 초기화되었습니다.`);
+            
+            lastDice = null;
+            selectedPath = [];
+            selCountEl.textContent = '0';
+            selTotalEl.textContent = '-';
+            lastRollEl.textContent = '-';
+            
+            revertAllMarksExceptStart(); 
+            updateCellDisplay(initialStartPos.r, initialStartPos.c); 
+            
+            updateDiceMapDisplay(initialDiceMapValues);
+        }
+    }
+    
+    function endTurn() {
+        if (locked) return; 
+
+        clearInterval(timerInterval);
+        timerDisplay.textContent = '';
+        pushLog('시간 초과! 턴이 넘어갑니다.');
+        
+        locked = false; 
+        lastDice = null;
+        selectedPath = [];
+        
+        currentTurn = currentTurn === 'A' ? 'B' : 'A';
+        currentTurnEl.textContent = currentTurn + '팀';
+        updateTurnHighlight();
+        
+        lastRollEl.textContent = '-';
+        selTotalEl.textContent = '-';
+        selCountEl.textContent = '0';
+        
+        updateDiceMapDisplay(initialDiceMapValues); 
+        
+        revertAllMarksExceptStart();
+        updateCellDisplay(initialStartPos.r, initialStartPos.c);
+    }
+    
+    function startTimer() {
+        if (timerAmount === 0) {
+            clearInterval(timerInterval);
+            timerDisplay.textContent = '';
+            return;
+        }
+
+        if (timerInterval) {
+            clearInterval(timerInterval);
+        }
+
+        let timeLeft = timerAmount;
+        timerDisplay.textContent = ` (${timeLeft}s)`;
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timerDisplay.textContent = ` (${timeLeft}s)`;
+            
+            if (timeLeft <= 0) {
+                endTurn();
+            }
+        }, 1000);
+    }
+    
+    // 💡 모달 열기/닫기 함수 (주사위흔적게임 로직 반영)
+    function openModal() {
+        rulesModal.classList.add('visible'); // active 대신 visible 사용
+        locked = true; 
+    }
+    function closeModal() {
+        rulesModal.classList.remove('visible'); // active 대신 visible 사용
+        // 팝업 닫기 시 locked 해제 (경로 선택 중이 아니라면)
+        if(lastDice === null) { 
+            locked = false; 
+        } else {
+             // 롤 버튼 클릭 후(타이머 작동 중)에는 경로 선택을 위해 locked 해제
+             locked = false;
+        }
+    }
+
+    // --- UI 및 초기화 ---
+    function onBoardClick(r,c){
+      if(locked) return;
+      if(!grid[r] || grid[r][c]===null) return;
+      if(lastDice === null){ pushLog('먼저 이동칸을 선택해 주세요.'); return; }
+      
+      const targetPos = {r,c};
+      const currentStart = selectedPath.length === 0 ? startPos : selectedPath[selectedPath.length - 1];
+      
+      if(r === startPos.r && c === startPos.c){
+          pushLog('시작 지점은 경로에 포함될 수 없습니다.');
+          return;
+      }
+
+      if(selectedPath.length>0){
+        const last = selectedPath[selectedPath.length-1];
+        if(last.r===r && last.c===c){
+          selectedPath.pop();
+          updateSelectionVisual();
+          selCountEl.textContent = selectedPath.length;
+          return;
+        }
+      }
+
+      const pathSegment = getLinePath(currentStart, targetPos);
+      
+      if (!pathSegment) {
+          pushLog('이동은 현재 위치에서 가로/세로 일직선으로만 가능하며, 이미 선택된 경로를 건너뛸 수 없습니다.');
+          return;
+      }
+      
+      const newPathLength = selectedPath.length + pathSegment.length;
+      if (newPathLength > lastDice) {
+          pushLog(`⚠️ 이동칸수 초과! 현재 ${selectedPath.length}칸 + 추가 ${pathSegment.length}칸 = ${newPathLength}칸. 총 ${lastDice}칸을 넘을 수 없습니다.`);
+          return;
+      }
+
+      pathSegment.forEach(p => {
+        if (!selectedContains(p.r, p.c)) {
+            selectedPath.push(p);
+        }
+      });
+      
+      updateSelectionVisual();
+      selCountEl.textContent = selectedPath.length;
+
+      if(selectedPath.length === lastDice){
+        doExecutePath(selectedPath.slice());
+      }
+    }
+
+    function buildBoard(){
+      boardEl.innerHTML = '';
+      grid = [];
+      
+      const titleEl = document.createElement('div');
+      titleEl.className = 'board-title';
+      titleEl.textContent = '회전! 가위바위보';
+      boardEl.appendChild(titleEl);
+      
+      for(let r=0;r<ROWS;r++){
+        const row = [];
+        for(let c=0;c<COLS;c++){
+          
+          if(r===0){
+            if(c === 0 || c === 1 || c === 2){
+                row.push(null);
+                continue;
+            }
+            if([4,5,6].includes(c)){
+                const cell = document.createElement('div'); 
+                cell.className = 'bcell hidden-cell';
+                cell.dataset.r = r; cell.dataset.c = c;
+                cell.innerHTML = '';
+                boardEl.appendChild(cell);
+                row.push(null);
+                continue;
+            }
+          } 
+          
+          const cell = document.createElement('div');
+          cell.className = 'bcell';
+          cell.dataset.r = r; cell.dataset.c = c;
+
+          let name = RPS_values[Math.floor(Math.random()*3)];
+          let emoji = RPS_emoji[name];
+          row.push({r,c,name,emoji});
+          
+          if(r === initialStartPos.r && c === initialStartPos.c){ // (0,3)
+            cell.classList.add('start-03-initial');
+            cell.innerHTML = `<div class="emoji" style="font-size:0;height:0;"></div><div class="rps-label" style="display:none"></div><div class="label start-label">시작</div>`;
+          } else {
+            cell.innerHTML = `<div class="emoji">${emoji}</div><div class="rps-label">${name}</div>`;
+          }
+
+          cell.addEventListener('click', ()=> onBoardClick(r,c));
+          boardEl.appendChild(cell);
+        }
+      grid.push(row);
+    }
+  }
+
+  function buildDiceMap(){
+    diceMapEl.innerHTML = '';
+    
+    const diceMapContainer = document.createDocumentFragment();
+    
+    const pcLayout = [
+        'empty', 'back', 'empty',  
+        'left', 'bottom', 'right', 
+        'empty', 'front', 'empty', 
+        'empty', 'up', 'empty'     
+    ];
+
+    pcLayout.forEach(pos => {
+        if(pos === 'empty'){
+            const e = document.createElement('div');
+            e.className='empty';
+            diceMapContainer.appendChild(e);
+        } else {
+            const cell = document.createElement('div');
+            cell.className = 'dice-cell';
+            cell.dataset.pos = pos;
+            cell.innerHTML = `<div class="symbol">?</div><div class="label">${pos}</div>`;
+            
+            diceMapContainer.appendChild(cell);
+        }
+    });
+
+    diceMapEl.appendChild(diceMapContainer);
+    
+    const newInitialValues = [];
+    const names = ['가위','바위','보','가위','바위','보']; 
+    for(let i=names.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [names[i],names[j]] = [names[j],names[i]];
+    }
+    newInitialValues.push(...names);
+
+    initialDiceMapValues = newInitialValues;
+    currentDiceMapValues = newInitialValues.slice(); 
+    
+    updateDiceMapDisplay(currentDiceMapValues);
+  }
+
+  // --- 이벤트 리스너 ---
+  rollBtn.addEventListener('click', ()=>{
+    if(locked) return;
+    if(lastDice !== null){ pushLog('아직 현재 턴을 완료하지 않았습니다.'); return; }
+    
+    const selectedRange = diceRangeSel.value;
+    let possibleMoves;
+    
+    switch(selectedRange) {
+        case 'easy':
+            possibleMoves = [1, 2]; 
+            break;
+        case 'hard':
+            possibleMoves = [6, 7]; 
+            break;
+        case 'medium':
+        default:
+            possibleMoves = [3, 4, 5]; 
+            break;
+    }
+    
+    lastDice = possibleMoves[Math.floor(Math.random() * possibleMoves.length)]; 
+    
+    lastRollEl.textContent = lastDice + '칸';
+    selTotalEl.textContent = lastDice;
+    selectedPath = [];
+    updateSelectionVisual();
+    selCountEl.textContent = '0';
+    pushLog(`${currentTurn}팀이 이동칸을 선택했습니다: ${lastDice}칸`);
+    
+    updateCellDisplay(initialStartPos.r, initialStartPos.c);
+    
+    const displayValues = isHintMode ? currentDiceMapValues : initialDiceMapValues;
+    updateDiceMapDisplay(displayValues);
+
+    startTimer();
+  });
+
+  hideDiceBtn.addEventListener('click', ()=>{
+    const diceCells = diceMapEl.querySelectorAll('.dice-cell');
+    const symbolEl = diceCells[0].querySelector('.symbol');
+    const isHidden = symbolEl ? symbolEl.classList.contains('hidden') : false;
+    diceCells.forEach(cell => {
+      cell.querySelector('.symbol').classList.toggle('hidden', !isHidden);
+      cell.querySelector('.label').classList.toggle('hidden', !isHidden);
+    });
+    hideDiceBtn.textContent = isHidden ? '숨기기' : '보이기';
+  });
+
+  refreshDiceBtn.addEventListener('click', ()=>{
+    const newValues = [];
+    const names = ['가위','바위','보','가위','바위','보']; 
+    for(let i=names.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [names[i],names[j]] = [names[j],names[i]];
+    }
+    newValues.push(...names);
+    
+    initialDiceMapValues = newValues;
+    currentDiceMapValues = newValues.slice();
+    
+    isHintMode = false;
+    updateDiceMapDisplay(currentDiceMapValues);
+    hintDiceBtn.textContent = '힌트 보이기';
+    hintDiceBtn.style.background = '#efefef';
+    hintDiceBtn.style.color = '#111';
+
+    pushLog('전개도 새로고침');
+  });
+
+  hintDiceBtn.addEventListener('click', () => { 
+    if (isHintMode) {
+        updateDiceMapDisplay(initialDiceMapValues); 
+        hintDiceBtn.textContent = '힌트 보이기';
+        hintDiceBtn.style.background = '#efefef';
+        hintDiceBtn.style.color = '#111';
+        pushLog('힌트 모드를 해제하고 주사위 전개도를 초기 상태로 고정했습니다.');
+        isHintMode = false; 
+    } else {
+        updateDiceMapDisplay(currentDiceMapValues); 
+        hintDiceBtn.textContent = '힌트 숨기기';
+        hintDiceBtn.style.background = 'var(--accent)';
+        hintDiceBtn.style.color = '#fff';
+
+        isHintMode = true;
+        pushLog(`힌트 모드: 전개도를 실시간으로 보여줍니다.`);
+    }
+    if(lastDice !== null) {
+        updateCellDisplay(initialStartPos.r, initialStartPos.c);
+    }
+  });
+
+  resetAllBtn.addEventListener('click', ()=>{
+    scores = {A:0,B:0};
+    updateScoreDisplay();
+    selectedPath = [];
+    lastDice = null;
+    startPos = {r:0,c:3}; 
+    currentTurn = 'A';
+    currentTurnEl.textContent = currentTurn + '팀';
+    updateTurnHighlight();
+    lastRollEl.textContent = '-';
+    selCountEl.textContent = '0';
+    selTotalEl.textContent = '-';
+    
+    clearInterval(timerInterval);
+    timerSel.dispatchEvent(new Event('change')); 
+    
+    isHintMode = false;
+    hintDiceBtn.textContent = '힌트 보이기';
+    hintDiceBtn.style.background = '#efefef';
+    hintDiceBtn.style.color = '#111';
+    
+    buildBoard();
+    buildDiceMap();
+    pushLog('게임 초기화');
+  });
+
+  timerSel.addEventListener('change', () => {
+    const newVal = parseInt(timerSel.value);
+    const oldVal = currentTimerValue; 
+
+    clearInterval(timerInterval);
+    timerAmount = newVal; 
+    currentTimerValue = newVal; 
+    timerDisplay.textContent = newVal > 0 ? ` (${newVal}s)` : '';
+
+    if (newVal !== oldVal) {
+        resetMoveSelection('제한시간 변경');
+        pushLog(`제한시간이 ${timerSel.options[timerSel.selectedIndex].text}로 설정되었습니다.`);
+    }
+  });
+  
+  diceRangeSel.addEventListener('change', () => {
+    const newVal = diceRangeSel.value;
+    
+    if (newVal !== currentDiceRange) {
+        resetMoveSelection('난이도 변경');
+        currentDiceRange = newVal; 
+        pushLog(`난이도가 ${diceRangeSel.options[diceRangeSel.selectedIndex].text}로 설정되었습니다.`);
+    }
+  });
+  
+  // 💡 모달 이벤트 리스너 수정: 클릭 시 닫기
+  showRulesBtn.addEventListener('click', openModal);
+  
+  // 팝업 오버레이 및 내용 클릭 시 닫기 (주사위흔적게임 로직 반영)
+  rulesModal.addEventListener('click', (e) => {
+      // rule-content 내부 클릭도 포함하여 닫기
+      if (e.target.closest('.rule-content') || e.target.id === 'rulesModal') {
+          closeModal();
+      }
+  });
+  
+  document.addEventListener('keydown', (e) => {
+      // ESC 키를 눌렀을 때 닫기
+      if (e.key === 'Escape' && rulesModal.classList.contains('visible')) {
+          closeModal();
+      }
+  });
+
+
+  // 💡 초기 실행 시 팝업 띄우기 추가
+  function initializeGame() {
+    buildBoard();
+    buildDiceMap();
+    updateScoreDisplay();
+    updateTurnHighlight();
+    currentTurnEl.textContent = currentTurn + '팀';
+    selTotalEl.textContent = '-';
+    selCountEl.textContent = '0';
+    lastRollEl.textContent = '-';
+    timerAmount = currentTimerValue; 
+    
+    // 게임 시작 시 규칙 팝업 자동 표시
+    openModal();
+  }
+  
+  window.addEventListener('load', initializeGame);
+  </script>
+</body>
+</html>

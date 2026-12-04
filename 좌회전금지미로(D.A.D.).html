@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>좌회전 금지 미로 by(D.A.D.)</title>
+    <style>
+        /* 기본 테마 */
+        :root { --bg: #f0f2f5; --panel: #ffffff; --accent: #e67e22; --text: #333; --border: #ccc; }
+        body { background: var(--bg); color: var(--text); font-family: 'Pretendard', sans-serif; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; overflow-y: auto; user-select: none; }
+        
+        .main-title { font-size: 22px; font-weight: 800; color: #2c3e50; margin: 5px 0 10px 0; letter-spacing: -1px; }
+
+        .ui-panel { background: var(--panel); padding: 12px; border-radius: 16px; width: 100%; max-width: 450px; border: 1px solid #ddd; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        
+        /* 상단 바 */
+        .status-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; background: #f8f9fa; padding: 4px 8px; border-radius: 8px; border: 1px solid #eee; height: 42px; }
+        
+        /* 타이머 고정폭 유지 */
+        .stats-info { display: flex; align-items: center; gap: 4px; font-size: 13px; color: #555; font-weight: bold; white-space: nowrap; }
+        #timer { 
+            font-size: 26px; 
+            font-family: monospace; 
+            color: #d35400; 
+            font-weight: 900; 
+            line-height: 1;
+            display: inline-block;
+            width: 100px; 
+            text-align: left;
+            letter-spacing: -1px;
+        }
+        
+        .top-btns { display: flex; gap: 0; align-items: center; height: 100%; }
+
+        .logo-wrap { 
+            display: flex; 
+            align-items: center; 
+            width: 123px; 
+            height: 100%; 
+            overflow: hidden; 
+            position: relative; 
+            margin-left: -10px;
+        }
+        .logo-scaled { transform: scale(0.35); transform-origin: right center; position: absolute; right: 0; width: 350px; display: flex; justify-content: flex-end; }
+        
+        .signature-container { display: flex; align-items: center; color: #333; font-size: 16px; font-weight: bold; font-family: Georgia; white-space: nowrap; }
+        .logo-container { background-color: #000; border: 1px solid #1a1a1a; display: inline-flex; flex-direction: column; justify-content: center; align-items: center; padding: 0px 5px; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); }
+        .logo-text { font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; }
+        .initial { letter-spacing: 12px; display: inline-block; margin-right: -13px; }
+        .dot { margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1; }
+        .sub-text { font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; margin-bottom: 0; line-height: 1; }
+
+        /* 모드 버튼 */
+        .mode-bar { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; }
+        button { border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; background: #eee; color: #333; font-family: sans-serif; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+        button:active { transform: scale(0.95); }
+        
+        .btn-main { background: var(--accent); color: white; padding: 4px 8px; font-size: 11px; min-width: 60px; }
+        .btn-mode { padding: 4px 8px; font-size: 11px; width: 60px; height: 26px; border: 1px solid #ddd; }
+        .btn-mode.active { background: #333; color: #fff; border-color: #333; }
+        .btn-setting { padding: 4px 8px; font-size: 11px; background: #eee; border: 1px solid #ddd; display: flex; align-items: center; gap: 2px; z-index: 10; }
+        .btn-help { width: 26px; height: 26px; border-radius: 50%; background: #f1c40f; color: #333; font-weight: bold; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        canvas { background: #fff; border: 2px solid #555; display: block; margin: 0 auto; touch-action: none; border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+
+        /* 컨트롤러 섹션 */
+        .controller-section { display: flex; justify-content: center; align-items: center; margin-top: 10px; padding: 0 10px; gap: 12px; }
+        .side-btns { display: flex; flex-direction: column; gap: 6px; }
+        .side-btns button { width: 70px; height: 36px; font-size: 12px; border-radius: 8px; }
+        .btn-ready { background: #34495e; color: #ecf0f1; border: 1px solid #2c3e50; }
+        .btn-undo { background: #95a5a6; color: #fff; border: 1px solid #7f8c8d; }
+
+        .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-right: 0; }
+        .ctrl-btn { width: 50px; height: 50px; background: #fff; color: #333; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 20px; border: 1px solid #ccc; box-shadow: 0 3px 0 #bbb; cursor: pointer; user-select: none; }
+        .ctrl-btn:active, .ctrl-btn.pressed { box-shadow: 0 1px 0 #bbb; transform: translateY(2px); background: #f0f0f0; }
+
+        .record-log { margin-top: 10px; background: #fafafa; border: 1px solid #ddd; border-radius: 8px; height: 90px; overflow-y: auto; padding: 8px; font-size: 11px; color: #555; }
+        .record-log h4 { margin: 0 0 6px 0; font-size: 11px; color: var(--accent); border-bottom: 1px solid #eee; padding-bottom: 4px; }
+
+        /* 모달 스타일 */
+        .modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; }
+        .modal-content { background: #fff; padding: 20px; border-radius: 16px; width: 85%; max-width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; color: #333; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .modal-body { display: flex; flex-direction: column; gap: 15px; }
+        .setting-row { display: flex; flex-direction: column; gap: 6px; }
+        .setting-row label { font-size: 12px; color: #666; font-weight: bold; }
+        .number-control { display: flex; align-items: center; gap: 5px; }
+        .number-control button { width: 35px; height: 35px; background: #e0e0e0; font-size: 18px; border-radius: 4px; }
+        .number-control input { flex: 1; text-align: center; font-size: 16px; padding: 5px; border: 1px solid #ddd; border-radius: 4px; background: #fff; color: #333; }
+        .btn-full { width: 100%; padding: 10px; font-size: 14px; background: #27ae60; color: white; border-radius: 6px; }
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+        .btn-group button { background: #e8f4fd; color: #2980b9; border: 1px solid #d6eaf8; padding: 8px 0; font-size: 11px; }
+        .save-controls input { width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 5px; border: 1px solid #ddd; border-radius: 4px; background: #fff; color: #333; }
+        .save-controls select { width: 100%; padding: 8px; margin-bottom: 5px; border: 1px solid #ddd; background: #fff; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="main-title">좌회전 금지 미로</div>
+
+<div id="settingsModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 style="margin:0; font-size:16px;">⚙️ 설정</h3>
+            <span style="cursor:pointer; font-size:20px; color:#999;" onclick="toggleModal('settingsModal')">×</span>
+        </div>
+        <div class="modal-body">
+            <div class="setting-row">
+                <label>미로 크기 (홀수만 가능)</label>
+                <div class="number-control">
+                    <button onclick="adjustSize(-2)">-</button>
+                    <input type="number" id="gridSize" value="15" readonly>
+                    <button onclick="adjustSize(2)">+</button>
+                </div>
+            </div>
+            
+            <div class="setting-row">
+                <label>시작/도착</label>
+                <select id="posMode" style="width:100%; padding:8px; border:1px solid #ddd; background:#fff; color:#333;">
+                    <option value="mine" selected>내가 정한 위치 유지</option><option value="auto">자동 (가장 먼 두 지점)</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <label>막다른 길</label>
+                <select id="deadEnd" style="width:100%; padding:8px; border:1px solid #ddd; background:#fff; color:#333;">
+                    <option value="remove" selected>없앰 (막힌 길 제거)</option><option value="keep">남김</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <label>난이도</label>
+                <select id="difficulty" style="width:100%; padding:8px; border:1px solid #ddd; background:#fff; color:#333;">
+                    <option value="easy">쉬움</option><option value="normal">보통</option><option value="hard" selected>어려움</option>
+                </select>
+            </div>
+            <button class="btn-full" onclick="generateBraidMaze(); toggleModal('settingsModal')">새 미로 생성</button>
+            <div style="display:flex; gap:6px; margin-top:6px;">
+                <button class="btn-full" style="background:#2980b9;" onclick="exportJPG(false)">🖨️ JPG 내보내기 (문제)</button>
+                <button class="btn-full" style="background:#8e44ad;" onclick="exportJPG(true)">🖨️ JPG (정답 포함)</button>
+            </div>
+
+            <div class="setting-row">
+                <label>샘플 불러오기</label>
+                <div class="btn-group">
+                    <button onclick="loadSample(1); toggleModal('settingsModal')">샘플1</button>
+                    <button onclick="loadSample(2); toggleModal('settingsModal')">샘플2</button>
+                    <button onclick="loadSample(3); toggleModal('settingsModal')">샘플3</button>
+                </div>
+            </div>
+            
+            <div class="setting-row save-controls">
+                <label>저장 및 관리</label>
+                <input type="text" id="saveName" placeholder="이름 (빈칸 시 자동)">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px; margin-bottom:5px;">
+                    <button onclick="saveMaze()" style="background:#d4edda; color:#155724; padding:8px;">💾 저장</button>
+                    <button onclick="resetEmpty()" style="background:#f8d7da; color:#721c24;">🧹 초기화</button>
+                </div>
+                <select id="saveList"></select>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">
+                    <button onclick="loadMaze()" style="background:#cce5ff; color:#004085; padding:8px;">📂 열기</button>
+                    <button onclick="deleteMaze()" style="background:#e2e3e5; color:#383d41;">🗑️ 삭제</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="helpModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><h3>🎮 게임 상세 가이드</h3></div>
+        <div class="modal-body" style="font-size:12px; line-height:1.5; color:#444; text-align:left; max-height:60vh; overflow-y:auto; gap:10px;">
+            
+            <div style="border-bottom:1px solid #eee; padding-bottom:8px;">
+                <h4 style="margin:0 0 4px 0; color:#e67e22; font-size:13px;">1. 핵심 규칙 (중요!)</h4>
+                <ul style="padding-left:18px; margin:0;">
+                    <li><strong>좌회전 절대 금지:</strong> 현재 바라보는 방향 기준으로 <u style="color:#d35400;">직진</u> 또는 <u style="color:#d35400;">우회전</u>만 가능합니다.</li>
+                    <li><strong>후진 불가:</strong> 뒤로 돌아갈 수 없습니다.</li>
+                    <li>도착지(E)까지 룰을 지키며 이동하세요.</li>
+                </ul>
+            </div>
+
+            <div style="border-bottom:1px solid #eee; padding-bottom:8px;">
+                <h4 style="margin:0 0 4px 0; color:#2980b9; font-size:13px;">2. 조작 방법</h4>
+                <ul style="padding-left:18px; margin:0;">
+                    <li><strong>이동:</strong> 하단 방향키(▲◀▼▶)를 클릭/터치하세요.</li>
+                    <li><strong>연속 이동:</strong> 버튼을 <strong>꾹 누르면</strong> 쭉 이동합니다.</li>
+                    <li><strong>되돌리기:</strong> 실수했다면 [되돌리기] 버튼을 누르세요.</li>
+                    <li><strong>AI 힌트:</strong> 길을 못 찾겠다면 [🔍 AI 힌트]를 써보세요.</li>
+                </ul>
+            </div>
+
+            <div>
+                <h4 style="margin:0 0 4px 0; color:#27ae60; font-size:13px;">3. 편집 모드 (나만의 미로)</h4>
+                <ul style="padding-left:18px; margin:0;">
+                    <li><strong>🖌️ 벽/길:</strong> 미로 화면을 터치해 벽을 뚫거나 막습니다.</li>
+                    <li><strong>🔵/🔴:</strong> 시작점과 도착점 위치를 변경합니다.</li>
+                    <li><strong>⚙️ 설정:</strong> 미로 크기를 바꾸거나 저장할 수 있습니다.</li>
+                </ul>
+            </div>
+
+            <button class="btn-full" style="background:var(--accent); margin-top:5px;" onclick="toggleModal('helpModal')">확인 (닫기)</button>
+        </div>
+    </div>
+</div>
+
+<div class="ui-panel">
+    <div class="status-bar">
+        <div class="stats-info">
+            <span>⏱</span>
+            <span id="timer">0.00</span>
+            <span id="gameStatus" style="font-weight:normal; color:#888; font-size:12px;">| 준비</span>
+        </div>
+        <div class="top-btns">
+            <button class="btn-main" onclick="startAI()">🔍 AI 힌트</button>
+            <button class="btn-setting" onclick="toggleModal('settingsModal')">⚙️ 설정</button>
+            <div class="logo-wrap"><div class="logo-scaled"><div class="signature-container">by<div class="logo-container"><div class="logo-text"><span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span></div><div class="sub-text">Desiring Angel Devil</div></div></div></div></div>
+        </div>
+    </div>
+
+    <div class="mode-bar">
+        <button id="m0" class="btn-mode active" onclick="setMode(0)">🖌️ 벽/길</button>
+        <button id="m1" class="btn-mode" onclick="setMode(1)">🔵 시작</button>
+        <button id="m2" class="btn-mode" onclick="setMode(2)">🔴 도착</button>
+        <button class="btn-help" onclick="toggleModal('helpModal')">?</button>
+    </div>
+
+    <canvas id="maze"></canvas>
+
+    <div class="controller-section">
+        <div class="side-btns">
+            <button class="btn-ready" onclick="resetGame()">준비</button>
+            <button class="btn-undo" onclick="undoMove()">되돌리기</button>
+        </div>
+        <div class="dpad">
+            <div></div>
+            <div class="ctrl-btn" 
+                 onmousedown="startMoving('N')" onmouseup="stopMoving()" onmouseleave="stopMoving()" 
+                 ontouchstart="event.preventDefault(); startMoving('N')" ontouchend="event.preventDefault(); stopMoving()">▲</div>
+            <div></div>
+            
+            <div class="ctrl-btn" 
+                 onmousedown="startMoving('W')" onmouseup="stopMoving()" onmouseleave="stopMoving()" 
+                 ontouchstart="event.preventDefault(); startMoving('W')" ontouchend="event.preventDefault(); stopMoving()">◀</div>
+            <div class="ctrl-btn" 
+                 onmousedown="startMoving('S')" onmouseup="stopMoving()" onmouseleave="stopMoving()" 
+                 ontouchstart="event.preventDefault(); startMoving('S')" ontouchend="event.preventDefault(); stopMoving()">▼</div>
+            <div class="ctrl-btn" 
+                 onmousedown="startMoving('E')" onmouseup="stopMoving()" onmouseleave="stopMoving()" 
+                 ontouchstart="event.preventDefault(); startMoving('E')" ontouchend="event.preventDefault(); stopMoving()">▶</div>
+        </div>
+    </div>
+
+    <div class="record-log" id="recordLog">
+        <h4>🏆 플레이 기록</h4>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('maze');
+const ctx = canvas.getContext('2d');
+const timerDisplay = document.getElementById('timer'), statusBox = document.getElementById('gameStatus');
+const saveListSelect = document.getElementById('saveList'), saveNameInput = document.getElementById('saveName'), recordLog = document.getElementById('recordLog');
+const gridSizeInput = document.getElementById('gridSize');
+
+const samples = {
+    1: ["11111111111111111","10000000000010001","10101110111010101","10001000100000001","11101010101010101","10000000001000001","10111011101010111","10000000001000001","10101110101010101","10100000000010001","10101010111010101","10100000001000001","10101010101011101","10000010000000101","101010111011101e1","10001000000000s01","11111111111111111"],
+    2: ["111111111111111","100000000000001","101011111011101","101000000000001","101011101110101","100000000000101","101010101010101","101010101000001","101000101010111","101010000010111","101010111010111","100010000000111","11111e11111s111","111111111111111"],
+    3: ["111111111111111","100000000000001","101010111011101","101000000000001","101010111110101","101010000000101","101011101010101","100000000010101","111011101110101","111000000000101","111011111010101","111000000000001","111e1111111s111","111111111111111"]
+};
+
+let mazeData = [], rows, cols, ts;
+let startPt = {x:1, y:1}, endPt = {x:13, y:13}, player = {x:1, y:1, dir:''};
+let history = [], isPlaying = false, isAI = false, editMode = 0, timerInterval, startTime, currentMazeName = "";
+let moveTimer = null, aiTimer = null, finished = false; 
+
+function toggleModal(id) { const m = document.getElementById(id); m.style.display = (m.style.display === 'flex') ? 'none' : 'flex'; }
+function adjustSize(val) {
+    let current = parseInt(gridSizeInput.value);
+    let next = current + val;
+    if (next >= 7 && next <= 31) gridSizeInput.value = next;
+}
+
+const DIRS={N:[0,-1],E:[1,0],S:[0,1],W:[-1,0]}, RULE={N:['N','E'],E:['E','S'],S:['S','W'],W:['W','N'],'':['N','E','S','W']}, OPP={N:'S',S:'N',E:'W',W:'E'};
+function canGo(g,x,y,d){const nx=x+DIRS[d][0],ny=y+DIRS[d][1];return ny>=0&&ny<g.length&&nx>=0&&nx<g[0].length&&g[ny][nx]===0;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// 최단 풀이(좌회전·후진 금지 규칙 그대로): {path, len, turns} 또는 null
+function solve(g,s,e,dir=''){
+    const C=g[0].length, key=(x,y,d)=>(y*C+x)*5+'NESW '.indexOf(d||' ');
+    const prev=new Map(), q=[[s.x,s.y,dir]]; prev.set(key(s.x,s.y,dir),null);
+    for(let i=0;i<q.length;i++){
+        const [x,y,d]=q[i];
+        if(x===e.x&&y===e.y){
+            const p=[]; let cur=q[i];
+            while(cur){p.push({x:cur[0],y:cur[1],dir:cur[2]}); cur=prev.get(key(cur[0],cur[1],cur[2]));}
+            p.reverse(); let turns=0;
+            for(let j=2;j<p.length;j++) if(p[j].dir!==p[j-1].dir) turns++;
+            return {path:p,len:p.length-1,turns};
+        }
+        for(const nd of RULE[d]) if(canGo(g,x,y,nd)){
+            const nx=x+DIRS[nd][0], ny=y+DIRS[nd][1], k=key(nx,ny,nd);
+            if(!prev.has(k)){prev.set(k,[x,y,d]); q.push([nx,ny,nd]);}
+        }
+    }
+    return null;
+}
+
+function startMoving(d){
+    if(moveTimer) return;
+    movePlayer(d);
+    moveTimer=setInterval(()=>{ if(isAI||finished){stopMoving();return;} movePlayer(d); },200);
+}
+function stopMoving(){ if(moveTimer){clearInterval(moveTimer); moveTimer=null;} }
+function clearAI(){ if(aiTimer){clearInterval(aiTimer); aiTimer=null;} isAI=false; }
+
+function fit(){
+    const n=Math.max(8,Math.floor(Math.min(window.innerWidth-60,420)/cols));
+    if(n!==ts||canvas.width!==cols*n){ts=n; canvas.width=cols*ts; canvas.height=rows*ts; return true;} return false;
+}
+window.addEventListener('resize',()=>{ if(rows&&fit()) draw(); });
+
+function initMaze(data, name = "") {
+    rows=data.length; cols=data[0].length; currentMazeName=name;
+    mazeData=data.map((row,y)=>row.split('').map((c,x)=>{ if(c==='s') startPt={x,y}; if(c==='e') endPt={x,y}; return c==='1'?1:0; }));
+    if(startPt.x>=cols-1||startPt.y>=rows-1) startPt={x:1,y:1};
+    if(endPt.x>=cols-1||endPt.y>=rows-1) endPt={x:cols-2,y:rows-2};
+    if(cols%2===1&&cols>=7&&cols<=31) gridSizeInput.value=cols;
+    ts=0; fit(); resetGame();
+}
+
+function resetGame() {
+    clearAI(); clearInterval(timerInterval); stopMoving();
+    isPlaying=false; finished=false;
+    timerDisplay.innerText="0.00"; statusBox.innerText="준비";
+    player={x:startPt.x,y:startPt.y,dir:''};
+    history=[{x:player.x,y:player.y,dir:''}];
+    draw();
+}
+
+function undoMove() {
+    if(isAI||finished||!isPlaying||history.length<=1) return;
+    history.pop();
+    const s=history[history.length-1];
+    player={x:s.x,y:s.y,dir:s.dir}; statusBox.innerText="이동 중"; draw();
+}
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width, canvas.height);
+    for(let y=0; y<rows; y++) for(let x=0; x<cols; x++) {
+        ctx.fillStyle = mazeData[y][x]===1 ? "#333" : "#fff"; ctx.fillRect(x*ts, y*ts, ts, ts);
+    }
+    if(history.length > 1) {
+        ctx.beginPath(); ctx.strokeStyle = "rgba(52, 152, 219, 0.4)"; ctx.lineWidth = ts/3; ctx.lineCap = "round";
+        history.forEach((p, i) => i===0 ? ctx.moveTo(p.x*ts+ts/2, p.y*ts+ts/2) : ctx.lineTo(p.x*ts+ts/2, p.y*ts+ts/2)); ctx.stroke();
+    }
+    ctx.font = `bold ${ts/1.8}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle="#3498db"; ctx.fillText("S", startPt.x*ts+ts/2, startPt.y*ts+ts/2);
+    ctx.fillStyle="#e74c3c"; ctx.fillText("E", endPt.x*ts+ts/2, endPt.y*ts+ts/2);
+    ctx.fillStyle = isAI ? "#f1c40f" : "#2ecc71";
+    ctx.beginPath(); ctx.arc(player.x*ts+ts/2, player.y*ts+ts/2, ts/3, 0, Math.PI*2); ctx.fill();
+}
+
+function finish(){
+    clearInterval(timerInterval); stopMoving(); finished=true;
+    const t=((Date.now()-startTime)/1000).toFixed(2);
+    timerDisplay.innerText=t; statusBox.innerText="도착!"; addRecord(t);
+}
+function movePlayer(d) {
+    if(isAI||finished) return;
+    if(!RULE[player.dir].includes(d)){ statusBox.innerText=(OPP[player.dir]===d)?"후진 불가!":"좌회전 금지!"; return; }
+    if(!canGo(mazeData,player.x,player.y,d)) return;
+    if(!isPlaying){ isPlaying=true; startTime=Date.now(); timerInterval=setInterval(()=>timerDisplay.innerText=((Date.now()-startTime)/1000).toFixed(2),50); }
+    player={x:player.x+DIRS[d][0],y:player.y+DIRS[d][1],dir:d};
+    history.push({x:player.x,y:player.y,dir:d});
+    if(player.x===endPt.x&&player.y===endPt.y) finish();
+    else statusBox.innerText=RULE[d].some(n=>canGo(mazeData,player.x,player.y,n))?"이동 중":"막다른 길! [되돌리기]";
+    draw();
+}
+
+// AI 힌트: 현재 위치·방향에서 도착지까지 이어서 안내
+function startAI() {
+    if(isAI||finished) return;
+    stopMoving();
+    const res=solve(mazeData,{x:player.x,y:player.y},endPt,player.dir);
+    if(!res||res.len===0){ alert(res?"이미 도착지입니다.":"현재 위치에서는 도착할 수 없습니다. [되돌리기] 또는 [준비]를 눌러 주세요."); return; }
+    isAI=true; let step=1;
+    aiTimer=setInterval(()=>{
+        const s=res.path[step]; player={x:s.x,y:s.y,dir:s.dir}; history.push({x:s.x,y:s.y,dir:s.dir}); draw();
+        if(++step>=res.path.length){ clearAI(); clearInterval(timerInterval); finished=true; statusBox.innerText="AI 완료"; draw(); }
+    },60);
+}
+
+// 난이도: 완벽미로(가장 먼 두 끝점)에서 출발해, 길목(벽↔길)을 바꿔 가며 "최단 풀이"가 길고 많이 꺾이도록 다듬는다.
+const LEVELS={easy:{ms:150},normal:{ms:450},hard:{ms:1200}};
+function farthest(m,s){
+    const n=m.length, d=new Map([[s.y*n+s.x,0]]), q=[s]; let last=s;
+    for(let i=0;i<q.length;i++){ const {x,y}=q[i]; last=q[i];
+        for(const k in DIRS){ const nx=x+DIRS[k][0], ny=y+DIRS[k][1];
+            if(m[ny]&&m[ny][nx]===0&&!d.has(ny*n+nx)){ d.set(ny*n+nx,1); q.push({x:nx,y:ny}); } } }
+    return last;
+}
+// s에서 상하좌우로 이어진 길 칸 수 / 전체 길 칸 수 (같아야 모든 길이 하나로 이어진 것)
+function floodCount(m,s){
+    const n=m.length, seen=new Uint8Array(n*n), q=[s]; seen[s.y*n+s.x]=1; let c=0;
+    for(let i=0;i<q.length;i++){ c++; const {x,y}=q[i];
+        for(const k in DIRS){ const nx=x+DIRS[k][0], ny=y+DIRS[k][1];
+            if(ny>=0&&ny<n&&nx>=0&&nx<n&&m[ny][nx]===0&&!seen[ny*n+nx]){ seen[ny*n+nx]=1; q.push({x:nx,y:ny}); } } }
+    return c;
+}
+const countOpen=m=>m.reduce((a,r)=>a+r.filter(c=>c===0).length,0);
+function buildMaze(sz,ms,fixed,prune){
+    const maze=Array.from({length:sz},()=>Array(sz).fill(1));
+    (function carve(x,y){ maze[y][x]=0;
+        for(const [dx,dy] of shuffle([[0,2],[0,-2],[2,0],[-2,0]])){ const nx=x+dx,ny=y+dy;
+            if(nx>0&&nx<sz-1&&ny>0&&ny<sz-1&&maze[ny][nx]===1){ maze[y+dy/2][x+dx/2]=0; carve(nx,ny); } } })(1,1);
+    let s,e;
+    if(fixed){ s=fixed.s; e=fixed.e; maze[s.y][s.x]=0; maze[e.y][e.x]=0; }   // 사용자가 정한 위치
+    else { s=farthest(maze,{x:1,y:1}); e=farthest(maze,s); }                  // 가장 먼 두 지점
+    const links=[]; for(let y=1;y<sz-1;y++) for(let x=1;x<sz-1;x++) if((x+y)%2===1) links.push([x,y]); // 길목 칸
+    const score=r=>r.len+2*r.turns, pick=()=>{ let c; do{ c=links[Math.floor(Math.random()*links.length)]; }while((c[0]===s.x&&c[1]===s.y)||(c[0]===e.x&&c[1]===e.y)); return c; };
+    let cur=solve(maze,s,e), guard=0;
+    while(!cur&&guard++<2000){ const [x,y]=pick(); maze[y][x]=0; cur=solve(maze,s,e); } // 풀이 생길 때까지 길목 열기
+    if(!cur) return null;
+    let cs=score(cur); const t0=Date.now();
+    while(Date.now()-t0<ms){
+        const [x,y]=pick(), wasOpen=maze[y][x]===0; maze[y][x]^=1;
+        let r=null;
+        if(!wasOpen||floodCount(maze,s)===countOpen(maze)) r=solve(maze,s,e);   // 길을 막을 때는 길이 끊기지 않는지 확인
+        if(r&&score(r)>=cs) cs=score(r); else maze[y][x]^=1;                    // 더 어려워지면 유지, 아니면 되돌림
+    }
+    // 막다른 길 제거: 이어진 길이 하나뿐인 칸(시작·도착 제외)을 더 이상 없을 때까지 벽으로 메움 (풀이·연결에는 영향 없음)
+    if(prune){
+        const deg=(x,y)=>Object.keys(DIRS).filter(k=>maze[y+DIRS[k][1]]&&maze[y+DIRS[k][1]][x+DIRS[k][0]]===0).length;
+        for(let ch=true;ch;){ ch=false;
+            for(let y=1;y<sz-1;y++) for(let x=1;x<sz-1;x++)
+                if(maze[y][x]===0&&!(x===s.x&&y===s.y)&&!(x===e.x&&y===e.y)&&deg(x,y)<=1){ maze[y][x]=1; ch=true; } }
+    }
+    // 시작점에서 이어지지 않은 길(고립된 칸)은 벽으로 정리
+    const n=maze.length, seen=new Uint8Array(n*n), q=[s]; seen[s.y*n+s.x]=1;
+    for(let i=0;i<q.length;i++){ const {x,y}=q[i];
+        for(const k in DIRS){ const nx=x+DIRS[k][0], ny=y+DIRS[k][1];
+            if(maze[ny]&&maze[ny][nx]===0&&!seen[ny*n+nx]){ seen[ny*n+nx]=1; q.push({x:nx,y:ny}); } } }
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(maze[y][x]===0&&!seen[y*n+x]) maze[y][x]=1;
+    return {maze,s,e,score:cs};
+}
+function generateBraidMaze() {
+    const sz=parseInt(gridSizeInput.value)||15, lv=LEVELS[document.getElementById('difficulty').value]||LEVELS.hard;
+    let fixed=null;
+    if(document.getElementById('posMode').value!=='auto'){
+        const c=p=>({x:Math.min(Math.max(p.x,1),sz-2),y:Math.min(Math.max(p.y,1),sz-2)});
+        let s=c(startPt), e=c(endPt);
+        if(s.x===e.x&&s.y===e.y){ s={x:1,y:1}; e={x:sz-2,y:sz-2}; }
+        fixed={s,e};
+    }
+    let best=null;
+    for(let i=0;i<3;i++){ const r=buildMaze(sz,lv.ms/3,fixed,document.getElementById('deadEnd').value!=='keep'); if(r&&(!best||r.score>best.score)) best=r; } // 3번 만들어 가장 어려운 것 선택
+    if(!best){ alert("미로를 만들지 못했습니다. 다시 시도해 주세요."); return; }
+    const {maze,s,e}=best; startPt=s; endPt=e;
+    initMaze(maze.map((r,y)=>r.map((c,x)=>(x===s.x&&y===s.y)?'s':(x===e.x&&y===e.y)?'e':c).join('')),"");
+}
+
+// === 인쇄용 JPG 내보내기: A4 세로(300dpi) 한 장에 미로를 가능한 크게 ===
+function exportJPG(withAnswer){
+    const W=2480,H=3508,M=120,HEAD=200,FOOT=160;
+    let sol=null;
+    if(withAnswer){ sol=solve(mazeData,startPt,endPt); if(!sol){ alert("정답을 찾을 수 없는 미로입니다."); return; } }
+    const availH=H-2*M-HEAD-FOOT, ts=Math.floor(Math.min((W-2*M)/cols,availH/rows));
+    const ox=Math.floor((W-ts*cols)/2), oy=M+HEAD+Math.floor((availH-ts*rows)/2);
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const g=c.getContext('2d');
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H);                       // JPG는 투명이 없으므로 흰 배경
+    g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#000';
+    g.font='bold 90px sans-serif'; g.fillText(withAnswer?'좌회전 금지 미로 (정답)':'좌회전 금지 미로',W/2,M+HEAD/2);
+    g.font='46px sans-serif'; g.fillText('※ 직진과 우회전만 가능 · 좌회전과 후진은 금지 · S에서 출발해 E에 도착하세요',W/2,H-M-FOOT/2);
+    g.fillStyle='#111';
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) if(mazeData[y][x]===1) g.fillRect(ox+x*ts,oy+y*ts,ts,ts);
+    if(sol){
+        g.beginPath(); g.strokeStyle='#e74c3c'; g.lineWidth=ts*0.3; g.lineCap='round'; g.lineJoin='round';
+        sol.path.forEach((p,i)=>{ const px=ox+p.x*ts+ts/2, py=oy+p.y*ts+ts/2; i?g.lineTo(px,py):g.moveTo(px,py); }); g.stroke();
+    }
+    [['S',startPt],['E',endPt]].forEach(([label,p])=>{
+        const px=ox+p.x*ts+ts/2, py=oy+p.y*ts+ts/2;
+        g.beginPath(); g.arc(px,py,ts*0.42,0,Math.PI*2); g.fillStyle='#fff'; g.fill();
+        g.lineWidth=Math.max(2,ts*0.06); g.strokeStyle='#000'; g.stroke();
+        g.fillStyle='#000'; g.font=`bold ${Math.floor(ts*0.55)}px sans-serif`; g.fillText(label,px,py);
+    });
+    const name=`좌회전금지미로_${cols}x${rows}_${withAnswer?'정답':'문제'}.jpg`;
+    c.toBlob(async blob=>{
+        if(!blob){ alert("이미지를 만들지 못했습니다."); return; }
+        const file=new File([blob],name,{type:'image/jpeg'});
+        if(navigator.canShare&&navigator.canShare({files:[file]})&&window.matchMedia&&matchMedia('(pointer:coarse)').matches){
+            try{ await navigator.share({files:[file]}); return; }catch(e){ if(e&&e.name==='AbortError') return; }   // 모바일: 공유 시트(저장/인쇄)
+        }
+        const url=URL.createObjectURL(blob), a=document.createElement('a');
+        a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),10000);
+    },'image/jpeg',0.95);
+}
+
+function addRecord(s) {
+    const now=new Date();
+    const dateStr=`${now.getMonth()+1}.${now.getDate()}. ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const div=document.createElement('div'); div.style.marginBottom="4px";
+    div.innerText=`(${rows}칸) ${dateStr} ${currentMazeName||"금지미로"} - ${s}초`;
+    const h=recordLog.querySelector('h4'); if(h) h.after(div); else recordLog.prepend(div);
+}
+function getSaves(){ try{ return JSON.parse(localStorage.getItem('custom_mazes_v2')||'{}'); }catch(e){ return {}; } }
+function putSaves(m){ try{ localStorage.setItem('custom_mazes_v2',JSON.stringify(m)); return true; }catch(e){ alert("이 환경에서는 저장할 수 없습니다."); return false; } }
+function mazeToStrings(){ return mazeData.map((r,y)=>r.map((c,x)=>(x===startPt.x&&y===startPt.y)?'s':(x===endPt.x&&y===endPt.y)?'e':c).join('')); }
+function saveMaze() {
+    const m=getSaves(); let n=saveNameInput.value.trim();
+    if(!n){ let i=1; while(m[`금지미로 ${i}`]) i++; n=`금지미로 ${i}`; }
+    else if(m[n]&&!confirm(`'${n}' 을(를) 덮어쓸까요?`)) return;
+    m[n]=mazeToStrings();
+    if(!putSaves(m)) return;
+    currentMazeName=n; updateSaveList(); saveNameInput.value=""; alert(`${n} 저장 완료`);
+}
+function updateSaveList(){
+    saveListSelect.innerHTML='';
+    Object.keys(getSaves()).forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; saveListSelect.appendChild(o); });
+}
+function loadMaze(){ const m=getSaves(), k=saveListSelect.value; if(k&&m[k]){ initMaze(m[k],k); toggleModal('settingsModal'); } }
+function deleteMaze(){ const m=getSaves(), k=saveListSelect.value; if(k&&confirm("삭제?")){ delete m[k]; putSaves(m); updateSaveList(); } }
+function loadSample(n) { initMaze(samples[n], `샘플${n}`); }
+function setMode(m) { editMode=m; document.querySelectorAll('.btn-mode').forEach((b,i)=>b.classList.toggle('active',i===m)); }
+function resetEmpty() {
+    const sz=parseInt(gridSizeInput.value);
+    startPt={x:1,y:1}; endPt={x:sz-2,y:sz-2};
+    initMaze(Array.from({length:sz},(_,y)=>(y===0||y===sz-1)?"1".repeat(sz):"1"+"0".repeat(sz-2)+"1"),""); toggleModal('settingsModal');
+}
+
+canvas.addEventListener('mousedown',(e)=>{
+    if(isAI) return;
+    const r=canvas.getBoundingClientRect(), x=Math.floor((e.clientX-r.left-canvas.clientLeft)/ts), y=Math.floor((e.clientY-r.top-canvas.clientTop)/ts);
+    if(x<=0||y<=0||x>=cols-1||y>=rows-1) return; // 테두리 벽은 수정 불가
+    const isS=x===startPt.x&&y===startPt.y, isE=x===endPt.x&&y===endPt.y;
+    if(editMode===0){ if(isS||isE) return; mazeData[y][x]=mazeData[y][x]===1?0:1; }
+    else if(editMode===1){ if(isE) return; startPt={x,y}; mazeData[y][x]=0; }
+    else { if(isS) return; endPt={x,y}; mazeData[y][x]=0; }
+    resetGame();
+});
+document.querySelectorAll('.ctrl-btn').forEach(b=>b.addEventListener('touchcancel',stopMoving));
+window.addEventListener('blur',stopMoving);
+
+updateSaveList(); loadSample(1);
+</script>
+</body>
+</html>

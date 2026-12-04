@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>얼티밋 변형 스도쿠 마스터 프로</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --cell-fixed: #f8fafc;
+            --cell-selected: #bae6fd;
+            --cell-cross: #f0f9ff;
+            --cell-same-num: #fef08a; 
+            --cell-diagonal: #e8f5e9;
+        }
+        body {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            user-select: none;
+        }
+        
+        .cage-t { border-top: 1.5px dashed #64748b !important; }
+        .cage-b { border-bottom: 1.5px dashed #64748b !important; }
+        .cage-l { border-left: 1.5px dashed #64748b !important; }
+        .cage-r { border-right: 1.5px dashed #64748b !important; }
+        .killer-cell { border: 0.5px solid #e2e8f0; }
+
+        .killer-sum {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 8px;
+            font-weight: 800;
+            color: #475569;
+            line-height: 1;
+            z-index: 10;
+        }
+
+        .ineq-container {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            pointer-events: none;
+        }
+        .ineq-mark {
+            width: 14px;
+            height: 14px;
+            background-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 950;
+            color: #475569;
+        }
+
+        .memo-grid {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            padding: 2px;
+            pointer-events: none;
+        }
+        .memo-num {
+            font-size: 7px;
+            font-weight: 600;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .cube-scaler {
+            transform-style: preserve-3d;
+            transform: scale(1.05);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @media (max-width: 640px) {
+            .cube-scaler { transform: scale(0.85); }
+        }
+        @media (max-width: 480px) {
+            .cube-scaler { transform: scale(0.7); }
+        }
+        @media (max-width: 380px) {
+            .cube-scaler { transform: scale(0.55); }
+        }
+
+        #print-page {
+            position: absolute;
+            left: -9999px;
+            top: -9999px;
+            visibility: hidden;
+        }
+
+        .dad-orig-logo {
+            background-color: #000;
+            border: 1px solid #1a1a1a;
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+        }
+        .dad-orig-text {
+            font-family: Georgia, 'Times New Roman', Times, serif;
+            font-size: 40px;
+            font-weight: bold;
+            color: #FFD700;
+            margin: 0;
+            line-height: 1;
+            text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700;
+        }
+        .dad-orig-initial {
+            letter-spacing: 12px;
+            display: inline-block;
+            margin-right: -13px;
+        }
+        .dad-orig-dot {
+            margin: 0;
+            padding: 0;
+            display: inline-block;
+            position: relative;
+            top: -5px;
+            font-size: 35px;
+            line-height: 1;
+        }
+        .dad-orig-sub {
+            font-size: 8px;
+            color: #a8a8a8;
+            letter-spacing: 1px;
+            margin-top: 2px;
+            margin-bottom: 0;
+            line-height: 1;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                background: white !important;
+                height: auto !important;
+            }
+            body > *:not(#print-page) {
+                display: none !important;
+            }
+            #print-page {
+                position: static !important;
+                left: 0 !important;
+                top: 0 !important;
+                visibility: visible !important;
+                display: block !important;
+                width: 210mm;
+                box-sizing: border-box;
+                background: white !important;
+                color: black !important;
+            }
+            .print-section {
+                width: 210mm;
+                height: 285mm;
+                padding: 8mm 10mm;
+                box-sizing: border-box;
+                page-break-after: always;
+                page-break-inside: avoid;
+                position: relative;
+                overflow: hidden;
+            }
+            .print-section:last-child {
+                page-break-after: avoid;
+            }
+            .print-header {
+                display: flex;
+                flex-direction: column;
+                border-bottom: 2px double black;
+                padding-bottom: 4px;
+                margin-bottom: 6px;
+                position: relative;
+            }
+            .print-title { font-size: 16px; font-weight: bold; margin-bottom: 2px; width: 100%; }
+            .print-meta {
+                display: flex;
+                justify-content: space-between;
+                font-size: 9px;
+                margin-top: 2px;
+                border: 1px solid black;
+                padding: 3px 6px;
+            }
+            .print-desc {
+                font-size: 8.5px;
+                line-height: 1.3;
+                margin: 4px 0 8px 0;
+                padding: 4px 6px;
+                background: #f8fafc;
+                border-left: 3px solid #94a3b8;
+            }
+            .print-grid-layout {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+            .print-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+                row-gap: 12px;
+            }
+            .print-card {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                page-break-inside: avoid;
+            }
+            .print-canvas {
+                border: 1.2px solid black;
+                width: 65mm;
+                height: 65mm;
+            }
+            .print-canvas-cube {
+                border: none;
+                width: 170mm;
+                height: 226mm;
+                margin: 0 auto;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 md:p-6">
+
+    <header class="w-full max-w-6xl flex flex-row justify-between items-center gap-4 mb-5 px-4">
+        <div class="flex items-center gap-2">
+            <div class="w-[120px] h-[36px] relative flex items-center justify-start overflow-visible">
+                <div class="absolute left-0 top-1/2 -translate-y-1/2 origin-left scale-[0.4] flex items-center text-[#DDD] font-bold text-[16px] whitespace-nowrap" style="font-family: Georgia, serif;">
+                    by
+                    <div class="dad-orig-logo ml-[5px]">
+                        <div class="dad-orig-text">
+                            <span class="dad-orig-initial">D</span><span class="dad-orig-dot">.</span><span class="dad-orig-initial">A</span><span class="dad-orig-dot">.</span><span class="dad-orig-initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dad-orig-dot">.</span>
+                        </div>
+                        <div class="dad-orig-sub">Desiring Angel Devil</div>
+                    </div>
+                </div>
+            </div>
+            <div class="hidden sm:block border-l border-slate-300 h-6 mx-2"></div>
+            <div>
+                <h2 class="text-xs md:text-sm font-black text-slate-400 tracking-widest uppercase">Ultimate Variant Sudoku Pro</h2>
+                <p class="text-[9px] md:text-[10px] text-slate-500 font-medium">3D Cube Surface & Multi-Variant Engine</p>
+            </div>
+        </div>
+    </header>
+
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 transition-opacity">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 border border-slate-100 mx-4">
+            <h2 class="text-2xl font-black text-slate-800 mb-5 flex items-center gap-2">
+                ⚙️ 스도쿠 게임 설정
+            </h2>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">게임 유형</label>
+                    <select id="setMode" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" onchange="adaptSizeOptions()">
+                        <option value="standard">표준형 스도쿠</option>
+                        <option value="diagonal">대각선 스도쿠</option>
+                        <option value="jigsaw">직소 스도쿠 (9x9 전용)</option>
+                        <option value="killer">킬러 스도쿠 (9x9 전용)</option>
+                        <option value="futoshiki">부등호 스도쿠 (9x9 전용)</option>
+                        <option value="3d">3D 큐브 스도쿠 (정육면체)</option>
+                    </select>
+                </div>
+
+                <div id="killerOperatorsContainer" class="hidden">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">킬러 스도쿠 연산자 선택</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" onclick="toggleOperator('+')" id="op-plus" class="py-2 text-sm font-black rounded-xl border bg-blue-600 text-white border-blue-600 shadow-sm">+</button>
+                        <button type="button" onclick="toggleOperator('-')" id="op-minus" class="py-2 text-sm font-black rounded-xl border bg-white border-slate-200 text-slate-600">-</button>
+                        <button type="button" onclick="toggleOperator('×')" id="op-mul" class="py-2 text-sm font-black rounded-xl border bg-white border-slate-200 text-slate-600">×</button>
+                        <button type="button" onclick="toggleOperator('÷')" id="op-div" class="py-2 text-sm font-black rounded-xl border bg-white border-slate-200 text-slate-600">÷</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">보드 크기</label>
+                    <select id="setSize" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">💡 힌트 사용 횟수</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" onclick="setHintLimit(0)" id="hint-0" class="hint-limit-btn py-2 text-sm font-bold rounded-xl border bg-white border-slate-200 text-slate-600">0회</button>
+                        <button type="button" onclick="setHintLimit(3)" id="hint-3" class="hint-limit-btn py-2 text-sm font-bold rounded-xl border bg-white border-slate-200 text-slate-600">3회</button>
+                        <button type="button" onclick="setHintLimit(5)" id="hint-5" class="hint-limit-btn py-2 text-sm font-bold rounded-xl border bg-white border-slate-200 text-slate-600">5회</button>
+                        <button type="button" onclick="setHintLimit(-1)" id="hint-infinite" class="hint-limit-btn py-2 text-sm font-bold rounded-xl border bg-blue-600 text-white border-blue-600 shadow-sm">무제한</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">난이도</label>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button onclick="setDifficulty('v-easy')" id="diff-v-easy" class="diff-btn py-2 text-xs font-semibold rounded-lg border bg-white border-slate-200 text-slate-600">아주쉬움</button>
+                        <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn py-2 text-xs font-semibold rounded-lg border bg-white border-slate-200 text-slate-600">쉬움</button>
+                        <button onclick="setDifficulty('medium')" id="diff-medium" class="diff-btn py-2 text-xs font-bold rounded-lg border bg-blue-600 text-white border-blue-600 shadow-sm">보통</button>
+                        <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn py-2 text-xs font-semibold rounded-lg border bg-white border-slate-200 text-slate-600">어려움</button>
+                        <button onclick="setDifficulty('v-hard')" id="diff-v-hard" class="diff-btn py-2 text-xs font-semibold rounded-lg border bg-white border-slate-200 text-slate-600">아주어려움</button>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="startGameFromModal()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 rounded-xl mt-6 shadow-lg shadow-blue-500/20 transition-all">
+                게임 시작하기 🚀
+            </button>
+        </div>
+    </div>
+
+    <div id="celebrationModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md flex items-center justify-center z-[100] hidden transition-opacity duration-300">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-8 border border-emerald-100 mx-4 text-center transform scale-95 transition-transform duration-300">
+            <div class="text-6xl mb-4 animate-bounce">🏆</div>
+            <h3 class="text-2xl font-black text-slate-800 mb-2">정답입니다! 🎉</h3>
+            <p class="text-slate-600 text-sm mb-6 leading-relaxed">
+                대단해요! 변형 구역 구조를 모두 만족시킨 위대한 논리력입니다!
+            </p>
+            <div class="space-y-2">
+                <button onclick="closeCelebrationAndNewGame()" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-500/20 transition-all">
+                    새로운 게임 시작하기 🚀
+                </button>
+                <button onclick="closeCelebrationModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition-all">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl w-full bg-white/90 backdrop-blur-lg rounded-3xl shadow-2xl p-4 md:p-8 flex flex-col lg:flex-row gap-6 lg:gap-8 items-stretch">
+        
+        <div class="w-full lg:w-1/3 flex flex-col justify-between gap-5">
+            <div>
+                <div class="flex items-center gap-2 pl-2">
+                    <span id="badgeMode" class="bg-blue-100 text-blue-800 text-xs font-extrabold px-3 py-1 rounded-full uppercase">STANDARD</span>
+                    <span id="badgeSize" class="bg-slate-100 text-slate-800 text-xs font-extrabold px-3 py-1 rounded-full">9x9</span>
+                </div>
+                <h1 class="text-2xl md:text-3xl font-black text-slate-800 tracking-tight mt-2 pl-2">Sudoku Variants</h1>
+                <p class="text-slate-500 text-xs md:text-sm mt-1 pl-2 font-medium">모바일 완벽 지원 및 고품격 맞춤형 학습지 인쇄</p>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-3">
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-slate-500 font-medium">남은 힌트 횟수</span>
+                    <span id="hintCounter" class="font-bold text-slate-800 bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-lg">무제한</span>
+                </div>
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-slate-500 font-medium">난이도</span>
+                    <span id="labelDifficulty" class="font-bold text-slate-800">보통</span>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="giveHint()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-2 text-sm md:text-base rounded-xl shadow-md transition">💡 힌트 사용</button>
+                    <button onclick="resetCurrentGame()" class="bg-slate-500 hover:bg-slate-600 text-white font-bold py-3 px-2 text-sm md:text-base rounded-xl shadow-md transition">🧹 입력 초기화</button>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="startNewGame()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-2 text-sm md:text-base rounded-xl shadow-md transition">🔄 새로 시작</button>
+                    <button id="printBtn" onclick="prepareAndPrint()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-2 text-sm md:text-base rounded-xl shadow-md transition flex items-center justify-center gap-1">
+                        🖨️ 프린트하기
+                    </button>
+                </div>
+                <button onclick="openSettingsModal()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 px-2 text-sm md:text-base rounded-xl shadow-md transition">⚙️ 게임 설정</button>
+            </div>
+
+            <div id="statusBox" class="bg-slate-100 text-slate-700 border border-slate-200 rounded-xl p-4 text-xs font-semibold text-center min-h-[90px] flex items-center justify-center">
+                스도쿠 로딩 중...
+            </div>
+        </div>
+
+        <div class="w-full lg:w-2/3 flex flex-col items-center justify-center gap-5">
+            
+            <div id="boardContainer2D" class="relative bg-slate-800 p-1.5 md:p-2 rounded-2xl shadow-xl w-full max-w-[460px] aspect-square flex items-center justify-center">
+                <div id="loadingOverlay" class="absolute inset-0 bg-slate-900/80 backdrop-blur-md z-50 rounded-2xl flex flex-col items-center justify-center gap-3 hidden">
+                    <div class="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                    <p id="loadingText" class="text-white text-xs md:text-sm font-bold animate-pulse text-center px-4">
+                        🧩 직소 스도쿠 보드 초고속 생성 중...
+                    </p>
+                </div>
+
+                <div id="sudokuBoard" class="grid w-full h-full bg-white rounded-xl overflow-hidden relative"></div>
+            </div>
+
+            <div id="boardContainer3D" class="hidden relative bg-gradient-to-tr from-slate-950 via-slate-900 to-indigo-950 p-4 rounded-2xl shadow-xl w-full max-w-[460px] aspect-square flex items-center justify-center overflow-hidden" style="touch-action: none;">
+                <div class="absolute top-3 left-3 right-3 flex justify-center z-40 pointer-events-none">
+                    <span class="bg-slate-900/80 backdrop-blur-sm text-amber-400 font-black text-xs px-4 py-2 rounded-xl border border-slate-700/50 flex items-center gap-1.5 animate-pulse">
+                        💡 드래그: 회전 | 0.5초 누르기 또는 더블클릭: 칸 선택
+                    </span>
+                </div>
+            </div>
+
+            <div class="w-full max-w-[340px] bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <div id="keypad" class="grid gap-2" style="grid-template-columns: repeat(3, 1fr);"></div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div id="print-page">
+        <div class="print-section">
+            <div class="print-header">
+                <div class="print-title" id="p-title">스도쿠 수학 탐구 활동지</div>
+                <div class="print-meta">
+                    <span>학년 반: ______ 번호: ______ 이름: ______________</span>
+                    <span id="p-diff">난이도: 보통</span>
+                </div>
+            </div>
+            <div class="print-desc" id="p-desc">각 격자 내에 규칙에 맞는 숫자를 중복 없이 채우는 논리 수학 퍼즐입니다.</div>
+            <div class="print-grid-layout">
+                <div class="print-grid" id="print-grid-container"></div>
+            </div>
+        </div>
+
+        <div class="print-section">
+            <div class="print-header">
+                <div class="print-title" id="p-title-ans">스도쿠 수학 탐구 활동지 (정답 및 해설)</div>
+                <div class="print-meta">
+                    <span>본 페이지는 인쇄용 정답 및 검토용 해답지 시트입니다.</span>
+                    <span id="p-diff-ans">난이도: 보통</span>
+                </div>
+            </div>
+            <div class="print-desc" id="p-desc-ans">문제 해결 결과를 대조하여 오답을 확인하고 논리전개 과정을 피드백할 수 있습니다.</div>
+            <div class="print-grid-layout">
+                <div class="print-grid" id="print-grid-container-ans"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let size = 9;
+        let mode = 'standard';
+        let difficulty = 'medium';
+        let hintLimit = -1;
+        let hintsUsed = 0;
+        let isMemoMode = false;
+
+        let killerOperators = ['+'];
+
+        let board2D = [];
+        let solution2D = [];
+        let fixed2D = [];
+        let memoBoard2D = [];
+
+        let board3D = [];       
+        let solution3D = [];    
+        let fixed3D = [];       
+        let memoBoard3D = [];
+        let surfaceCoords = []; 
+        let coordToFaces = [];  
+        let faceToCoords = [];  
+
+        let lastTapTime = 0;
+        let lastTapCell = null;
+        let cellLongPressTimeout = null;
+
+        let jigsawRegions = [];
+        let killerCages = [];
+        let cellToCageId = [];
+        let inequalities = [];
+
+        let selectedCell = null; 
+        let selectedCell3D = null; 
+
+        let isDragging3D = false;
+        let dragHasMoved = false;
+        let currentX = 0;
+        let currentY = 0;
+        let startX = 0;
+        let startY = 0;
+
+        let rot3D = { x: 30, z: -45 }; 
+
+        let printCache = [];
+        let isGeneratingPrintCache = false;
+
+        const pastelColors = [
+            '#fee2e2', '#ffedd5', '#fef9c3', '#dcfce7', '#e0f2fe',
+            '#fae8ff', '#f1f5f9', '#ccfbf1', '#fed7aa', '#fbcfe8'
+        ];
+
+        const ruleDescriptions = {
+            'standard': "가로 줄, 세로 줄, 그리고 굵은 선으로 구별된 모든 3x3 상자 구역 안에 1부터 9까지의 숫자가 중복 없이 한 번씩 기입되어야 합니다.",
+            'diagonal': "가로, 세로 줄 및 3x3 상자 규칙과 함께, 왼쪽 위에서 오른쪽 아래 및 오른쪽 위에서 왼쪽 아래로 연결되는 두 대각선 구역(연녹색) 내에서도 숫자가 중복될 수 없습니다.",
+            'jigsaw': "가로 및 세로 줄 규칙을 준수하되, 기존 3x3 정사각형 대신 자유형으로 뒤틀린 색상별 9칸 비정형 도형 구역 내에서 숫자가 중복되지 않아야 합니다.",
+            'killer': "가로, 세로 줄 및 3x3 상자 규칙과 함께, 점선 케이지 내부 수들의 합산 및 연산 결과가 모서리의 작은 지정 숫자와 완벽히 일치해야 합니다.",
+            'futoshiki': "가로, 세로 줄 및 3x3 상자 규칙과 함께, 인접한 칸 사이에 표시된 부등호 기호(<, >, ∧, ∨)의 대소 조건 관계를 완벽히 만족해야 합니다.",
+            '3d': "정육면체 3D 입체 공간 규칙입니다. 기존 2D 상자 구역 대신 6개 입체 면 전체 영역에 걸쳐 숫자가 절대 중복되지 않아야 합니다."
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            adaptSizeOptions();
+            openSettingsModal();
+            setupPhysicalKeyboard();
+        });
+
+        function showLoading(msg = "스도쿠 생성 중...") {
+            const overlay = document.getElementById('loadingOverlay');
+            const text = document.getElementById('loadingText');
+            if (overlay && text) {
+                text.textContent = msg;
+                overlay.classList.remove('hidden');
+            }
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function setupPhysicalKeyboard() {
+            window.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+                
+                let key = e.key;
+                if (key === 'Backspace' || key === 'Delete' || key === '0') {
+                    handleInput(0);
+                    return;
+                }
+
+                if ((size === 16 && mode !== '3d') || (size === 4 && mode === '3d')) {
+                    let hexVal = parseInt(key, 16);
+                    if (hexVal >= 1 && hexVal <= 16) {
+                        handleInput(hexVal);
+                    }
+                } else {
+                    let num = parseInt(key);
+                    if (num >= 1 && num <= (mode === '3d' ? size * size : size)) {
+                        handleInput(num);
+                    }
+                }
+            });
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settingsModal').classList.remove('pointer-events-none', 'opacity-0');
+            document.getElementById('settingsModal').classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('pointer-events-none', 'opacity-0');
+            document.getElementById('settingsModal').classList.remove('flex');
+        }
+
+        function adaptSizeOptions() {
+            const modeSelect = document.getElementById('setMode');
+            const sizeSelect = document.getElementById('setSize');
+            const selectedMode = modeSelect.value;
+
+            const opContainer = document.getElementById('killerOperatorsContainer');
+            if (selectedMode === 'killer') {
+                opContainer.classList.remove('hidden');
+            } else {
+                opContainer.classList.add('hidden');
+            }
+
+            sizeSelect.innerHTML = '';
+
+            if (selectedMode === 'standard' || selectedMode === 'diagonal') {
+                sizeSelect.innerHTML = `
+                    <option value="4">4 * 4</option>
+                    <option value="6">6 * 6</option>
+                    <option value="9" selected>9 * 9</option>
+                    <option value="16">16 * 16</option>
+                `;
+            } else if (selectedMode === 'jigsaw' || selectedMode === 'killer' || selectedMode === 'futoshiki') {
+                sizeSelect.innerHTML = `<option value="9" selected>9 * 9 (전용 규격)</option>`;
+            } else if (selectedMode === '3d') {
+                sizeSelect.innerHTML = `
+                    <option value="2">2 * 2 (1-4 기입)</option>
+                    <option value="3" selected>3 * 3 (1-9 기입)</option>
+                    <option value="4">4 * 4 (1-16 기입)</option>
+                `;
+            }
+        }
+
+        function toggleOperator(op) {
+            const index = killerOperators.indexOf(op);
+            const btnMap = { '+': 'op-plus', '-': 'op-minus', '×': 'op-mul', '÷': 'op-div' };
+            const btn = document.getElementById(btnMap[op]);
+
+            if (index > -1) {
+                if (killerOperators.length <= 1) {
+                    alert("최소 한 개의 연산자는 반드시 선택되어야 합니다!");
+                    return;
+                }
+                killerOperators.splice(index, 1);
+                btn.className = "py-2 text-sm font-black rounded-xl border bg-white border-slate-200 text-slate-600";
+            } else {
+                killerOperators.push(op);
+                btn.className = "py-2 text-sm font-black rounded-xl border bg-blue-600 text-white border-blue-600 shadow-sm";
+            }
+        }
+
+        function setHintLimit(limit) {
+            hintLimit = limit;
+            document.querySelectorAll('.hint-limit-btn').forEach(btn => {
+                btn.className = "hint-limit-btn py-2 text-sm font-bold rounded-xl border bg-white border-slate-200 text-slate-600";
+            });
+            let activeId = limit === 0 ? 'hint-0' : limit === 3 ? 'hint-3' : limit === 5 ? 'hint-5' : 'hint-infinite';
+            document.getElementById(activeId).className = "hint-limit-btn py-2 text-sm font-bold rounded-xl border bg-blue-600 text-white border-blue-600 shadow-sm";
+        }
+
+        function setDifficulty(diff) {
+            difficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.className = "diff-btn py-2 text-xs font-semibold rounded-lg border bg-white border-slate-200 text-slate-600";
+            });
+            document.getElementById(`diff-${diff}`).className = "diff-btn py-2 text-xs font-bold rounded-lg border bg-blue-600 text-white border-blue-600 shadow-sm";
+        }
+
+        function toggleMemoMode() {
+            isMemoMode = !isMemoMode;
+            renderKeypad(); 
+            if (isMemoMode) {
+                showStatus('기록(메모) 모드가 켜졌습니다.', 'info');
+            } else {
+                showStatus('일반 입력 모드입니다.', 'info');
+            }
+        }
+
+        function startGameFromModal() {
+            mode = document.getElementById('setMode').value;
+            size = parseInt(document.getElementById('setSize').value);
+            
+            document.getElementById('badgeMode').textContent = mode === '3d' ? '3D CUBE' : (mode === 'jigsaw' ? '직소 스도쿠' : mode.toUpperCase());
+            document.getElementById('badgeSize').textContent = mode === '3d' ? `${size}x${size}x6` : `${size}x${size}`;
+            
+            let diffKo = '보통';
+            if (difficulty === 'v-easy') diffKo = '아주쉬움';
+            if (difficulty === 'easy') diffKo = '쉬움';
+            if (difficulty === 'medium') diffKo = '보통';
+            if (difficulty === 'hard') diffKo = '어려움';
+            if (difficulty === 'v-hard') diffKo = '아주어려움';
+            document.getElementById('labelDifficulty').textContent = diffKo;
+
+            closeSettingsModal();
+            toggleBoardLayout();
+            startNewGame();
+        }
+
+        function toggleBoardLayout() {
+            const container2D = document.getElementById('boardContainer2D');
+            const container3D = document.getElementById('boardContainer3D');
+            if (mode === '3d') {
+                container2D.classList.add('hidden');
+                container3D.classList.remove('hidden');
+            } else {
+                container2D.classList.remove('hidden');
+                container3D.classList.add('hidden');
+            }
+        }
+
+        async function startNewGame() {
+            selectedCell = null;
+            selectedCell3D = null;
+            hintsUsed = 0;
+            updateHintCounter();
+            printCache = []; 
+            isGeneratingPrintCache = false;
+            
+            rot3D = { x: 30, z: -45 };
+
+            showLoading(mode === 'jigsaw' ? '🧩 직소 스도쿠 보드 초고속 생성 중...' : '🎲 스도쿠 보드 생성 중...');
+
+            inequalities = [];
+            jigsawRegions = [];
+            killerCages = [];
+            cellToCageId = [];
+            document.querySelectorAll('.ineq-container').forEach(el => el.remove());
+
+            await new Promise(resolve => setTimeout(resolve, 30));
+
+            if (mode === '3d') {
+                init3DGame();
+            } else {
+                await init2DGame();
+            }
+            
+            hideLoading();
+            renderKeypad();
+            
+            let ruleText = ruleDescriptions[mode] || "즐거운 스도쿠 시간입니다!";
+            showStatus(`[규칙 안내] ${ruleText}`, 'success');
+
+            if (mode !== '3d') {
+                startBackgroundPrintCacheGeneration();
+            }
+        }
+
+        function get3DCoord(f, r, c, N) {
+            if (f === 0) return { x: c, y: N - 1 - r, z: N - 1 };         
+            if (f === 1) return { x: c, y: r, z: 0 };                     
+            if (f === 2) return { x: 0, y: N - 1 - c, z: N - 1 - r };     
+            if (f === 3) return { x: N - 1, y: c, z: N - 1 - r };         
+            if (f === 4) return { x: c, y: 0, z: N - 1 - r };             
+            if (f === 5) return { x: N - 1 - c, y: N - 1, z: N - 1 - r }; 
+        }
+
+        function init3DGame() {
+            const container = document.getElementById('boardContainer3D');
+            const existingScene = container.querySelector('.cube-scene-root');
+            if (existingScene) existingScene.remove();
+
+            surfaceCoords = [];
+            const seen = new Set();
+            for (let f = 0; f < 6; f++) {
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        const coord = get3DCoord(f, r, c, size);
+                        const key = `${coord.x},${coord.y},${coord.z}`;
+                        if (!seen.has(key)) {
+                            seen.add(key);
+                            surfaceCoords.push(coord);
+                        }
+                    }
+                }
+            }
+
+            coordToFaces = surfaceCoords.map(coord => {
+                const faces = [];
+                for (let f = 0; f < 6; f++) {
+                    let match = false;
+                    for (let r = 0; r < size; r++) {
+                        for (let c = 0; c < size; c++) {
+                            const fc = get3DCoord(f, r, c, size);
+                            if (fc.x === coord.x && fc.y === coord.y && fc.z === coord.z) {
+                                match = true;
+                                break;
+                            }
+                        }
+                        if (match) break;
+                    }
+                    if (match) faces.push(f);
+                }
+                return faces;
+            });
+
+            faceToCoords = Array.from({length: 6}, () => []);
+            for (let f = 0; f < 6; f++) {
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        const fc = get3DCoord(f, r, c, size);
+                        const idx = surfaceCoords.findIndex(u => u.x === fc.x && u.y === fc.y && u.z === fc.z);
+                        faceToCoords[f].push(idx);
+                    }
+                }
+            }
+
+            board3D = Array.from({length: size}, () => 
+                Array.from({length: size}, () => Array(size).fill(0))
+            );
+            solution3D = Array.from({length: size}, () => 
+                Array.from({length: size}, () => Array(size).fill(0))
+            );
+            fixed3D = Array.from({length: size}, () => 
+                Array.from({length: size}, () => Array(size).fill(false))
+            );
+            memoBoard3D = Array.from({length: size}, () => 
+                Array.from({length: size}, () => 
+                    Array.from({length: size}, () => new Set())
+                )
+            );
+
+            let values = Array(surfaceCoords.length).fill(0);
+
+            function isValid(index, val) {
+                const faces = coordToFaces[index];
+                for (let f of faces) {
+                    const cIndices = faceToCoords[f];
+                    for (let cIdx of cIndices) {
+                        if (values[cIdx] === val) return false;
+                    }
+                }
+                return true;
+            }
+
+            function solveMRV() {
+                let minRemaining = 999;
+                let bestIndex = -1;
+                for (let i = 0; i < surfaceCoords.length; i++) {
+                    if (values[i] === 0) {
+                        let count = 0;
+                        for (let val = 1; val <= size*size; val++) {
+                            if (isValid(i, val)) count++;
+                        }
+                        if (count < minRemaining) {
+                            minRemaining = count;
+                            bestIndex = i;
+                        }
+                    }
+                }
+
+                if (bestIndex === -1) return true;
+
+                const possibleValues = Array.from({length: size*size}, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+                for (let val of possibleValues) {
+                    if (isValid(bestIndex, val)) {
+                        values[bestIndex] = val;
+                        if (solveMRV()) return true;
+                        values[bestIndex] = 0;
+                    }
+                }
+                return false;
+            }
+
+            let totalGenAttempts = 0;
+            while (!solveMRV() && totalGenAttempts < 100) {
+                values.fill(0);
+                totalGenAttempts++;
+            }
+
+            for (let i = 0; i < surfaceCoords.length; i++) {
+                const coord = surfaceCoords[i];
+                solution3D[coord.x][coord.y][coord.z] = values[i];
+                board3D[coord.x][coord.y][coord.z] = values[i];
+            }
+
+            let holeRatio = 0.5;
+            if (difficulty === 'v-easy') holeRatio = 0.25;
+            if (difficulty === 'easy') holeRatio = 0.35;
+            if (difficulty === 'medium') holeRatio = 0.48;
+            if (difficulty === 'hard') holeRatio = 0.6;
+            if (difficulty === 'v-hard') holeRatio = 0.72;
+
+            let holes = Math.floor(surfaceCoords.length * holeRatio);
+            let pokes = 0;
+            const shuffledIndices = Array.from({length: surfaceCoords.length}, (_, i) => i).sort(() => Math.random() - 0.5);
+            
+            for (let idx of shuffledIndices) {
+                if (pokes >= holes) break;
+                const coord = surfaceCoords[idx];
+                board3D[coord.x][coord.y][coord.z] = 0;
+                pokes++;
+            }
+
+            for (let i = 0; i < surfaceCoords.length; i++) {
+                const coord = surfaceCoords[i];
+                if (board3D[coord.x][coord.y][coord.z] !== 0) {
+                    fixed3D[coord.x][coord.y][coord.z] = true;
+                }
+            }
+
+            render3DBoard();
+        }
+
+        function checkConflict3D(f, r, c, num) {
+            if (num === 0) return false;
+            const targetCoord = get3DCoord(f, r, c, size);
+            const idx = surfaceCoords.findIndex(u => u.x === targetCoord.x && u.y === targetCoord.y && u.z === targetCoord.z);
+            if (idx === -1) return false;
+            
+            const sharedFaces = coordToFaces[idx];
+            for (let face of sharedFaces) {
+                const cIndices = faceToCoords[face];
+                for (let cIdx of cIndices) {
+                    const coord = surfaceCoords[cIdx];
+                    if (coord.x === targetCoord.x && coord.y === targetCoord.y && coord.z === targetCoord.z) continue;
+                    if (board3D[coord.x][coord.y][coord.z] === num) return true;
+                }
+            }
+            return false;
+        }
+
+        function checkConflict2D(r, c, num) {
+            if (num === 0) return null;
+
+            for (let i = 0; i < size; i++) {
+                if (board2D[r][i] === num && i !== c) return 'line';
+                if (board2D[i][c] === num && i !== r) return 'line';
+            }
+
+            let boxRowSize = Math.sqrt(size);
+            let boxColSize = Math.sqrt(size);
+            if (size === 6) { boxRowSize = 2; boxColSize = 3; }
+            const isPerfect = Number.isInteger(boxRowSize);
+
+            if (isPerfect && mode !== 'jigsaw') {
+                let bR = Math.floor(r / boxRowSize) * boxRowSize;
+                let bC = Math.floor(c / boxColSize) * boxColSize;
+                for (let i = 0; i < boxRowSize; i++) {
+                    for (let j = 0; j < boxColSize; j++) {
+                        if (board2D[bR + i][bC + j] === num && (bR + i !== r || bC + j !== c)) {
+                            return 'box';
+                        }
+                    }
+                }
+            }
+
+            if (mode === 'diagonal') {
+                if (r === c) {
+                    for (let i = 0; i < size; i++) {
+                        if (board2D[i][i] === num && i !== r) return 'diagonal';
+                    }
+                }
+                if (r === size - 1 - c) {
+                    for (let i = 0; i < size; i++) {
+                        if (board2D[i][size - 1 - i] === num && i !== r) return 'diagonal';
+                    }
+                }
+            }
+
+            if (mode === 'jigsaw' && jigsawRegions && jigsawRegions.length === size) {
+                let myRegion = jigsawRegions[r][c];
+                for (let i = 0; i < size; i++) {
+                    for (let j = 0; j < size; j++) {
+                        if (jigsawRegions[i][j] === myRegion && (i !== r || j !== c)) {
+                            if (board2D[i][j] === num) return 'jigsaw';
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        function render3DBoard() {
+            const container = document.getElementById('boardContainer3D');
+            
+            let scene = container.querySelector('.cube-scene-root');
+            let cubeEl = container.querySelector('#cube3D');
+
+            if (!scene) {
+                scene = document.createElement('div');
+                scene.className = "cube-scene-root relative w-full h-full flex items-center justify-center select-none";
+                scene.style.perspective = "1200px";
+
+                const scaler = document.createElement('div');
+                scaler.className = "cube-scaler flex items-center justify-center w-full h-full";
+                scaler.style.transformStyle = "preserve-3d";
+
+                cubeEl = document.createElement('div');
+                cubeEl.id = "cube3D";
+                cubeEl.className = "relative w-[280px] h-[280px]";
+                cubeEl.style.transformStyle = "preserve-3d";
+
+                cubeEl.style.transform = `rotateX(${rot3D.x}deg) rotateY(${rot3D.z}deg)`;
+
+                const faceStyles = [
+                    { name: 'Top (윗면)', transform: 'rotateX(90deg) translateZ(130px)' },
+                    { name: 'Bottom (아랫면)', transform: 'rotateX(-90deg) translateZ(130px)' },
+                    { name: 'Left (왼쪽면)', transform: 'rotateY(-90deg) translateZ(130px)' },
+                    { name: 'Right (오른쪽면)', transform: 'rotateY(90deg) translateZ(130px)' },
+                    { name: 'Front (앞면)', transform: 'rotateY(0deg) translateZ(130px)' },
+                    { name: 'Back (뒷면)', transform: 'rotateY(180deg) translateZ(130px)' }
+                ];
+
+                for (let f = 0; f < 6; f++) {
+                    const faceDiv = document.createElement('div');
+                    faceDiv.className = "absolute left-[10px] top-[10px] w-[260px] h-[260px] border-2 border-slate-700 bg-white/95 rounded-2xl shadow-lg overflow-hidden";
+                    faceDiv.style.transform = faceStyles[f].transform;
+                    faceDiv.style.transformStyle = "preserve-3d";
+                    faceDiv.style.backfaceVisibility = "hidden";
+
+                    const badge = document.createElement('div');
+                    badge.className = "absolute -top-6 left-2 bg-slate-800 text-white text-[9px] px-1.5 py-0.5 rounded shadow font-black select-none pointer-events-none";
+                    badge.textContent = faceStyles[f].name;
+                    faceDiv.appendChild(badge);
+
+                    const grid = document.createElement('div');
+                    grid.className = "grid w-full h-full p-2.5 bg-transparent";
+                    grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+                    grid.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+
+                    for (let r = 0; r < size; r++) {
+                        for (let c = 0; c < size; c++) {
+                            const cell = document.createElement('div');
+                            cell.className = "cube-cell relative flex items-center justify-center border border-slate-200 select-none cursor-pointer transition-all hover:bg-blue-200/50 font-bold text-slate-800 text-sm md:text-lg";
+                            cell.dataset.f = f;
+                            cell.dataset.r = r;
+                            cell.dataset.c = c;
+
+                            let clickStartX = 0, clickStartY = 0;
+
+                            cell.addEventListener('pointerdown', (e) => {
+                                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                                clickStartX = e.clientX;
+                                clickStartY = e.clientY;
+                                
+                                clearTimeout(cellLongPressTimeout);
+                                cellLongPressTimeout = setTimeout(() => {
+                                    if (!dragHasMoved && isDragging3D) {
+                                        selectedCell3D = { f, r, c };
+                                        render3DBoard(); 
+                                        showStatus('칸이 선택되었습니다 ✍️', 'info');
+                                        if (navigator.vibrate) navigator.vibrate(30); 
+                                    }
+                                }, 500);
+                            });
+
+                            cell.addEventListener('pointermove', (e) => {
+                                if (Math.abs(e.clientX - clickStartX) > 6 || Math.abs(e.clientY - clickStartY) > 6) {
+                                    clearTimeout(cellLongPressTimeout);
+                                }
+                            });
+
+                            cell.addEventListener('pointerup', (e) => {
+                                clearTimeout(cellLongPressTimeout);
+                                if (dragHasMoved) return; 
+                                e.stopPropagation();
+
+                                const now = Date.now();
+                                const DOUBLE_TAP_DELAY = 300; 
+
+                                if (lastTapCell && 
+                                    lastTapCell.f === f && 
+                                    lastTapCell.r === r && 
+                                    lastTapCell.c === c && 
+                                    (now - lastTapTime < DOUBLE_TAP_DELAY)) {
+                                    
+                                    selectedCell3D = { f, r, c };
+                                    render3DBoard(); 
+                                    showStatus('칸이 선택되었습니다 ✍️', 'info');
+                                    
+                                    lastTapTime = 0;
+                                    lastTapCell = null;
+                                } else {
+                                    lastTapTime = now;
+                                    lastTapCell = { f, r, c };
+                                }
+                            });
+
+                            cell.addEventListener('pointercancel', () => {
+                                clearTimeout(cellLongPressTimeout);
+                            });
+
+                            grid.appendChild(cell);
+                        }
+                    }
+                    faceDiv.appendChild(grid);
+                    cubeEl.appendChild(faceDiv);
+                }
+
+                const corners = [
+                    { x: 10, y: 10, z: -130 }, { x: 270, y: 10, z: -130 },
+                    { x: 10, y: 270, z: -130 }, { x: 270, y: 270, z: -130 }
+                ];
+                corners.forEach(c => {
+                    const pillar = document.createElement('div');
+                    pillar.className = "absolute w-[2px] bg-slate-400/40 pointer-events-none";
+                    pillar.style.height = "260px"; pillar.style.left = `${c.x}px`; pillar.style.top = `${c.y}px`;
+                    pillar.style.transformOrigin = "top"; pillar.style.transform = `translateZ(${c.z}px) rotateX(90deg)`;
+                    pillar.style.transformStyle = "preserve-3d";
+                    cubeEl.appendChild(pillar);
+                });
+
+                scaler.appendChild(cubeEl);
+                scene.appendChild(scaler);
+                container.appendChild(scene);
+
+                setup3DDragAndTouch(scene, cubeEl);
+            }
+
+            let selCoord = null;
+            let selVal = 0;
+            let selFaces = []; 
+
+            if (selectedCell3D) {
+                selCoord = get3DCoord(selectedCell3D.f, selectedCell3D.r, selectedCell3D.c, size);
+                const idx = surfaceCoords.findIndex(u => u.x === selCoord.x && u.y === selCoord.y && u.z === selCoord.z);
+                if (idx !== -1) {
+                    selVal = board3D[selCoord.x][selCoord.y][selCoord.z];
+                    selFaces = coordToFaces[idx];
+                }
+            }
+
+            const cells = cubeEl.querySelectorAll('.cube-cell');
+            cells.forEach(cell => {
+                const f = parseInt(cell.dataset.f);
+                const r = parseInt(cell.dataset.r);
+                const c = parseInt(cell.dataset.c);
+                
+                const currCoord = get3DCoord(f, r, c, size);
+                const val = board3D[currCoord.x][currCoord.y][currCoord.z];
+
+                let isSelected = false;
+                if (selCoord && selCoord.x === currCoord.x && selCoord.y === currCoord.y && selCoord.z === currCoord.z) {
+                    isSelected = true;
+                }
+                let isSameNum = false;
+                if (selVal !== 0 && val === selVal) isSameNum = true;
+
+                let isCross = false;
+                if (selectedCell3D && selFaces.includes(f)) {
+                    isCross = true;
+                }
+
+                if (isSelected) {
+                    cell.style.backgroundColor = 'var(--cell-selected)';
+                    cell.style.boxShadow = "inset 0 0 8px rgba(56, 189, 248, 0.8)";
+                } else if (isSameNum) {
+                    cell.style.backgroundColor = 'var(--cell-same-num)';
+                    cell.style.boxShadow = "none";
+                } else if (isCross) {
+                    cell.style.backgroundColor = 'var(--cell-cross)';
+                    cell.style.boxShadow = "none";
+                } else if (fixed3D[currCoord.x][currCoord.y][currCoord.z]) {
+                    cell.style.backgroundColor = 'var(--cell-fixed)';
+                    cell.style.boxShadow = "none";
+                } else {
+                    cell.style.backgroundColor = 'transparent';
+                    cell.style.boxShadow = "none";
+                }
+
+                cell.innerHTML = '';
+                if (val !== 0) {
+                    const txt = document.createElement('span');
+                    txt.textContent = (size === 4 && mode === '3d') ? val.toString(16).toUpperCase() : val;
+                    txt.className = (!fixed3D[currCoord.x][currCoord.y][currCoord.z]) ? "text-blue-600 font-extrabold" : "text-slate-800 font-black";
+                    txt.style.transform = "translateZ(2px)";
+                    cell.appendChild(txt);
+                } else {
+                    const memoSet = memoBoard3D[currCoord.x][currCoord.y][currCoord.z];
+                    if (memoSet && memoSet.size > 0) {
+                        const memoGrid = document.createElement('div');
+                        memoGrid.className = "memo-grid";
+                        let memoCols = size === 2 ? 2 : size === 3 ? 3 : 4;
+                        memoGrid.style.gridTemplateColumns = `repeat(${memoCols}, 1fr)`;
+                        memoGrid.style.gridTemplateRows = `repeat(${memoCols}, 1fr)`;
+                        for (let slot = 1; slot <= (memoCols*memoCols); slot++) {
+                            const spotSpan = document.createElement('div');
+                            spotSpan.className = "memo-num";
+                            if (memoSet.has(slot)) spotSpan.textContent = (size === 4) ? slot.toString(16).toUpperCase() : slot;
+                            memoGrid.appendChild(spotSpan);
+                        }
+                        cell.appendChild(memoGrid);
+                    }
+                }
+            });
+        }
+
+        function setup3DDragAndTouch(element, target) {
+            const onStart = (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                isDragging3D = true;
+                dragHasMoved = false; 
+                currentX = e.clientX; 
+                currentY = e.clientY;
+                startX = e.clientX; 
+                startY = e.clientY;
+
+                document.addEventListener('pointermove', onMove);
+                document.addEventListener('pointerup', onEnd);
+                document.addEventListener('pointercancel', onEnd);
+            };
+
+            const onMove = (e) => {
+                if (!isDragging3D) return;
+                if (e.buttons === 0) { onEnd(); return; }
+
+                const deltaX = e.clientX - currentX;
+                const deltaY = e.clientY - currentY;
+
+                if (Math.abs(deltaX) > 100 || Math.abs(deltaY) > 100) {
+                    currentX = e.clientX; 
+                    currentY = e.clientY;
+                    return;
+                }
+
+                if (!dragHasMoved) {
+                    if (Math.abs(e.clientX - startX) > 5 || Math.abs(e.clientY - startY) > 5) {
+                        dragHasMoved = true;
+                    }
+                }
+
+                if (dragHasMoved) {
+                    rot3D.z += deltaX * 0.5; 
+                    rot3D.x = Math.max(-85, Math.min(85, rot3D.x - deltaY * 0.5)); 
+                    target.style.transform = `rotateX(${rot3D.x}deg) rotateY(${rot3D.z}deg)`;
+                }
+
+                currentX = e.clientX; 
+                currentY = e.clientY;
+            };
+
+            const onEnd = () => { 
+                isDragging3D = false; 
+                document.removeEventListener('pointermove', onMove);
+                document.removeEventListener('pointerup', onEnd);
+                document.removeEventListener('pointercancel', onEnd);
+            };
+
+            element.addEventListener('pointerdown', onStart);
+        }
+
+        async function init2DGame() {
+            board2D = Array.from({length: size}, () => Array(size).fill(0));
+            solution2D = Array.from({length: size}, () => Array(size).fill(0));
+            fixed2D = Array.from({length: size}, () => Array(size).fill(false));
+            memoBoard2D = Array.from({length: size}, () => Array.from({length: size}, () => new Set()));
+
+            let firstData = await generateSinglePuzzleBundleAsync();
+
+            if (mode === 'jigsaw') {
+                jigsawRegions = firstData.canvasJigsaw;
+            }
+
+            solution2D = firstData.sol;
+            board2D = firstData.puz;
+
+            printCache = [firstData];
+
+            for(let r=0; r<size; r++) {
+                for(let c=0; c<size; c++) {
+                    if (board2D[r][c] !== 0) fixed2D[r][c] = true;
+                }
+            }
+
+            if (mode === 'killer') {
+                killerCages = firstData.kData.cages;
+                cellToCageId = firstData.kData.cageMap;
+            } else if (mode === 'futoshiki') {
+                inequalities = firstData.canvasInequalities;
+            }
+
+            render2DBoard();
+        }
+
+        async function generateSinglePuzzleBundleAsync() {
+            let canvasJigsaw = null;
+            let sol = Array.from({length: size}, () => Array(size).fill(0));
+            
+            if (mode === 'jigsaw') {
+                let res = await generateJigsawWithSolutionAsync();
+                canvasJigsaw = res.jigsawRegions;
+                sol = res.solution;
+            } else {
+                solveSudoku2D(sol);
+            }
+
+            let puz = Array.from({length: size}, () => Array(size).fill(0));
+            for(let r=0; r<size; r++) {
+                for(let c=0; c<size; c++) puz[r][c] = sol[r][c];
+            }
+
+            let currentHoleRatio = difficulty === 'v-easy' ? 0.25 : difficulty === 'easy' ? 0.35 : difficulty === 'medium' ? 0.46 : difficulty === 'hard' ? 0.58 : 0.70;
+            let holesToPokePrint = Math.floor(size * size * currentHoleRatio);
+            
+            let printCoords = [];
+            for(let r=0; r<size; r++) {
+                for(let c=0; c<size; c++) printCoords.push({r,c});
+            }
+            printCoords.sort(() => Math.random() - 0.5);
+
+            let pokesPrint = 0;
+            for(let coord of printCoords) {
+                if(pokesPrint >= holesToPokePrint) break;
+                if(puz[coord.r][coord.c] !== 0) {
+                    puz[coord.r][coord.c] = 0;
+                    pokesPrint++;
+                }
+            }
+
+            let kData = (mode === 'killer' && size === 9) ? generateKillerCages9x9(sol) : null;
+            let canvasInequalities = (mode === 'futoshiki' && size === 9) ? generateInequalities9x9(sol) : null;
+
+            return { sol, puz, canvasJigsaw, kData, canvasInequalities };
+        }
+
+        async function startBackgroundPrintCacheGeneration() {
+            if (isGeneratingPrintCache) return;
+            isGeneratingPrintCache = true;
+
+            while (printCache.length < 6) {
+                let bundle = await generateSinglePuzzleBundleAsync();
+                printCache.push(bundle);
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            isGeneratingPrintCache = false;
+        }
+
+        function solveSudoku2D(grid, customJigsawRegions = null) {
+            let N = size;
+            let backtrackCount = 0;
+            let maxBacktracks = 2000;
+
+            let activeJigsaw = customJigsawRegions || jigsawRegions;
+
+            let regMap = null;
+            if (mode === 'jigsaw' && activeJigsaw && activeJigsaw.length === N) {
+                regMap = Array.from({length: N}, () => []);
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        if (activeJigsaw[r] && activeJigsaw[r][c] !== undefined) {
+                            regMap[activeJigsaw[r][c]].push({r, c});
+                        }
+                    }
+                }
+            }
+
+            function getCandidates(r, c) {
+                let used = new Set();
+                for (let i = 0; i < N; i++) {
+                    if (grid[r][i] !== 0) used.add(grid[r][i]);
+                    if (grid[i][c] !== 0) used.add(grid[i][c]);
+                }
+                let boxRow = Math.sqrt(N), boxCol = Math.sqrt(N);
+                if (N === 6) { boxRow = 2; boxCol = 3; }
+                if (Number.isInteger(boxRow) && mode !== 'jigsaw') {
+                    let bR = Math.floor(r / boxRow) * boxRow;
+                    let bC = Math.floor(c / boxCol) * boxCol;
+                    for (let i = 0; i < boxRow; i++) {
+                        for (let j = 0; j < boxCol; j++) {
+                            if (grid[bR + i][bC + j] !== 0) used.add(grid[bR + i][bC + j]);
+                        }
+                    }
+                }
+                if (mode === 'diagonal') {
+                    if (r === c) for (let i = 0; i < N; i++) if (grid[i][i] !== 0) used.add(grid[i][i]);
+                    if (r === N - 1 - c) for (let i = 0; i < N; i++) if (grid[i][N - 1 - i] !== 0) used.add(grid[i][N - 1 - i]);
+                }
+                if (mode === 'jigsaw' && regMap) {
+                    let myReg = activeJigsaw[r][c];
+                    let cells = regMap[myReg];
+                    for (let k = 0; k < cells.length; k++) {
+                        let val = grid[cells[k].r][cells[k].c];
+                        if (val !== 0) used.add(val);
+                    }
+                }
+                let cand = [];
+                for (let val = 1; val <= N; val++) {
+                    if (!used.has(val)) cand.push(val);
+                }
+                return cand;
+            }
+
+            function solve() {
+                backtrackCount++;
+                if (backtrackCount > maxBacktracks) return false;
+
+                let minCand = 999;
+                let bestR = -1, bestC = -1;
+                let bestCands = null;
+
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        if (grid[r][c] === 0) {
+                            let cands = getCandidates(r, c);
+                            if (cands.length === 0) return false;
+                            if (cands.length < minCand) {
+                                minCand = cands.length;
+                                bestR = r; bestC = c;
+                                bestCands = cands;
+                            }
+                        }
+                    }
+                }
+
+                if (bestR === -1) return true;
+
+                bestCands.sort(() => Math.random() - 0.5);
+                for (let val of bestCands) {
+                    grid[bestR][bestC] = val;
+                    if (solve()) return true;
+                    grid[bestR][bestC] = 0;
+                }
+                return false;
+            }
+
+            for (let r = 0; r < N; r++) grid[r].fill(0);
+            return solve();
+        }
+
+        /* 💡 81자 압축 디코더 (1개당 약 81바이트에 불과하여 수백~수천 개 추가 가능) */
+        function decodeJigsawString(str) {
+            let grid = Array.from({length: 9}, () => Array(9).fill(0));
+            for (let i = 0; i < 81; i++) {
+                let r = Math.floor(i / 9);
+                let c = i % 9;
+                grid[r][c] = parseInt(str[i], 10);
+            }
+            return grid;
+        }
+
+        /* 💡 대량의 순수 비정형 직소 원형(Nonomino) 문자열 풀 (원하시는 만큼 백/천 단위로 계속 추가 가능) */
+        function getRandomTransformedJigsawRegion() {
+            const baseTemplates = [
+                // 1. 나선 갈고리형 (Classic Spiral Hook)
+                "000011111000221111002222333442223333444555533446555777446557777666688877666888888",
+                // 2. 계단 대각 교차형 (Staircase Diagonal)
+                "000001111000211111022223333422233333442555366444555666444555666777778886777788888",
+                // 3. S-커브 날개형 (S-Curve Wings)
+                "000111111000011122003333222433332222443555566444455566447775566777888666777888888",
+                // 4. 성벽 톱니형 (Castle Crests)
+                "000011111022013311022013333022244333224444455666445555666778555667778888677778888",
+                // 5. 지그재그 물결형 (Staggered Wave)
+                "000001111220001111222033331222233333444445555666644445666775555667777888777888888",
+                // 6. 미로 교차형 (Labyrinth Interlock)
+                "000011111220013311220013333220244333224444455666445555666775558667778888677778888",
+                // 7. 톱니 맞물림형 (Sawtooth Interlock)
+                "000001111002211111022223333022243333444445555666644455666778855667778885777788888",
+                // 8. 크리스-크로스 지퍼형 (Criss-Cross Zipper)
+                "000111222000111222003114225033144255333444555336447558666477888666777888666777888",
+                // 9. 뱀 모양 직조형 (Woven Fabric)
+                "000001111200001111222333311222333331224444555644445555666777885666777888667778888",
+                // 10. T-블록 계단형 (Diagonal Steps & T-Blocks)
+                "000011111002011311022223333022244333444445555666445555666677855667778888777788888",
+                // 11. 바람개비 교차형 (Pinwheel Intersect)
+                "000001111002201111222233331222333333444445555666644445666777855667778888777888888",
+                // 12. 계단식 폭포형 (Staircase Cascade)
+                "000011111000211133222223333222444333444445555666455555666667777886677777888888877"
+            ];
+
+            let rawStr = baseTemplates[Math.floor(Math.random() * baseTemplates.length)];
+            let base = decodeJigsawString(rawStr);
+            let N = 9;
+            let grid = Array.from({length: N}, () => Array(N).fill(0));
+
+            let rot = Math.floor(Math.random() * 4);
+            let flipH = Math.random() < 0.5;
+            let flipV = Math.random() < 0.5;
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    let sr = r, sc = c;
+                    if (flipH) sc = N - 1 - sc;
+                    if (flipV) sr = N - 1 - sr;
+
+                    let tr = sr, tc = sc;
+                    if (rot === 1) { tr = sc; tc = N - 1 - sr; }
+                    else if (rot === 2) { tr = N - 1 - sr; tc = N - 1 - sc; }
+                    else if (rot === 3) { tr = N - 1 - sc; tc = sr; }
+
+                    grid[r][c] = base[tr][tc];
+                }
+            }
+
+            let idMap = [0,1,2,3,4,5,6,7,8].sort(() => Math.random() - 0.5);
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    grid[r][c] = idMap[grid[r][c]];
+                }
+            }
+
+            return grid;
+        }
+
+        async function generateJigsawWithSolutionAsync() {
+            const N = 9;
+            while (true) {
+                let regions = getRandomTransformedJigsawRegion();
+                let sol = Array.from({length: N}, () => Array(N).fill(0));
+                if (solveSudoku2D(sol, regions)) {
+                    return { solution: sol, jigsawRegions: regions };
+                }
+            }
+        }
+
+        function generateKillerCages9x9(solution) {
+            let N = 9;
+            let visited = Array.from({length: N}, () => Array(N).fill(false));
+            let cages = [];
+            let cageMap = Array.from({length: N}, () => Array(N).fill(-1));
+            let cageId = 0;
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    if (!visited[r][c]) {
+                        let cageCells = [{r, c}];
+                        visited[r][c] = true;
+                        let targetSize = Math.floor(Math.random() * 2) + 2; 
+                        let queue = [{r, c}];
+
+                        while (queue.length > 0 && cageCells.length < targetSize) {
+                            let curr = queue.shift();
+                            let neighbors = [
+                                { r: curr.r - 1, c: curr.c },
+                                { r: curr.r + 1, c: curr.c },
+                                { r: curr.r, c: curr.c - 1 },
+                                { r: curr.r, c: curr.c + 1 }
+                            ].sort(() => Math.random() - 0.5);
+
+                            for (let n of neighbors) {
+                                if (n.r >= 0 && n.r < N && n.c >= 0 && n.c < N && !visited[n.r][n.c]) {
+                                    if (cageCells.length < targetSize) {
+                                        visited[n.r][n.c] = true;
+                                        cageCells.push(n);
+                                        queue.push(n);
+                                    }
+                                }
+                            }
+                        }
+
+                        let chosenOp = killerOperators[Math.floor(Math.random() * killerOperators.length)];
+                        let cageValueString = "";
+                        let numbers = cageCells.map(cell => solution[cell.r][cell.c]);
+
+                        if (chosenOp === '+') {
+                            let sum = numbers.reduce((acc, v) => acc + v, 0);
+                            cageValueString = `${sum}`;
+                        } else if (chosenOp === '-') {
+                            if (numbers.length === 2) {
+                                let diff = Math.abs(numbers[0] - numbers[1]);
+                                cageValueString = `${diff}-`;
+                            } else {
+                                let sum = numbers.reduce((acc, v) => acc + v, 0);
+                                cageValueString = `${sum}`;
+                            }
+                        } else if (chosenOp === '×') {
+                            let mul = numbers.reduce((acc, v) => acc * v, 1);
+                            cageValueString = `${mul}×`;
+                        } else if (chosenOp === '÷') {
+                            if (numbers.length === 2 && Math.max(numbers[0], numbers[1]) % Math.min(numbers[0], numbers[1]) === 0) {
+                                let div = Math.max(numbers[0], numbers[1]) / Math.min(numbers[0], numbers[1]);
+                                cageValueString = `${div}÷`;
+                            } else {
+                                let sum = numbers.reduce((acc, v) => acc + v, 0);
+                                cageValueString = `${sum}`;
+                            }
+                        }
+
+                        let cage = { id: cageId, displaySum: cageValueString, cells: cageCells };
+                        cages.push(cage);
+
+                        for (let cell of cageCells) {
+                            cageMap[cell.r][cell.c] = cageId;
+                        }
+                        cageId++;
+                    }
+                }
+            }
+            return { cages, cageMap };
+        }
+
+        function generateInequalities9x9(solution) {
+            let list = [];
+            let N = 9;
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    if (c < N - 1) {
+                        let v1 = solution[r][c];
+                        let v2 = solution[r][c+1];
+                        if (v1 !== v2) {
+                            list.push({ r1: r, c1: c, r2: r, c2: c+1, symbol: v1 < v2 ? '<' : '>' });
+                        }
+                    }
+                    if (r < N - 1) {
+                        let v1 = solution[r][c];
+                        let v2 = solution[r+1][c];
+                        if (v1 !== v2) {
+                            list.push({ r1: r, c1: c, r2: r+1, c2: c, symbol: v1 < v2 ? '^' : 'v' });
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        function render2DBoard() {
+            const container = document.getElementById('sudokuBoard');
+            container.innerHTML = '';
+            container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            container.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+
+            let boxRowSize = Math.sqrt(size);
+            let boxColSize = Math.sqrt(size);
+            if (size === 6) { boxRowSize = 2; boxColSize = 3; }
+            const isPerfect = Number.isInteger(boxRowSize);
+
+            let selectedVal = 0;
+            if (selectedCell) selectedVal = board2D[selectedCell.r][selectedCell.c];
+
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = "relative flex items-center justify-center font-bold select-none cursor-pointer border";
+                    cell.style.aspectRatio = "1/1";
+                    cell.style.borderColor = "#e2e8f0";
+                    cell.style.borderWidth = "0.5px";
+
+                    if (size === 16) cell.style.fontSize = "10px";
+                    else if (size === 9) cell.classList.add('text-sm', 'md:text-lg');
+                    else cell.classList.add('text-base', 'md:text-xl');
+
+                    let isDiagonalCell = false;
+                    if (mode === 'diagonal') {
+                        if (r === c || r === (size - 1 - c)) {
+                            cell.style.backgroundColor = 'var(--cell-diagonal)';
+                            isDiagonalCell = true;
+                        }
+                    }
+
+                    let isCross = false;
+                    if (selectedCell) {
+                        if (selectedCell.r === r || selectedCell.c === c) isCross = true;
+                        
+                        if (isPerfect && mode !== 'jigsaw') {
+                            let bR_sel = Math.floor(selectedCell.r / boxRowSize) * boxRowSize;
+                            let bC_sel = Math.floor(selectedCell.c / boxColSize) * boxColSize;
+                            let bR_curr = Math.floor(r / boxRowSize) * boxRowSize;
+                            let bC_curr = Math.floor(c / boxColSize) * boxColSize;
+                            if (bR_sel === bR_curr && bC_sel === bC_curr) isCross = true;
+                        }
+                        
+                        if (mode === 'diagonal') {
+                            let selIsDiag1 = (selectedCell.r === selectedCell.c);
+                            let selIsDiag2 = (selectedCell.r === size - 1 - selectedCell.c);
+                            if (selIsDiag1 && (r === c)) isCross = true;
+                            if (selIsDiag2 && (r === size - 1 - c)) isCross = true;
+                        }
+                        
+                        if (mode === 'jigsaw' && jigsawRegions && jigsawRegions.length > 0) {
+                            if (jigsawRegions[r][c] === jigsawRegions[selectedCell.r][selectedCell.c]) isCross = true;
+                        }
+                    }
+
+                    let isSameNum = false;
+                    const val = board2D[r][c];
+                    if (selectedVal !== 0 && val === selectedVal) isSameNum = true;
+
+                    if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+                        cell.style.backgroundColor = 'var(--cell-selected)';
+                    } else if (isSameNum) {
+                        cell.style.backgroundColor = 'var(--cell-same-num)';
+                    } else if (isCross) {
+                        cell.style.backgroundColor = 'var(--cell-cross)';
+                    } else if (fixed2D[r][c]) {
+                        if (!isDiagonalCell) cell.style.backgroundColor = 'var(--cell-fixed)';
+                    } else {
+                        if (!isDiagonalCell) cell.style.backgroundColor = 'transparent';
+                    }
+
+                    if (fixed2D[r][c]) cell.classList.add('text-slate-800', 'font-black');
+
+                    if (mode === 'jigsaw' && jigsawRegions && jigsawRegions.length > 0) {
+                        let regId = jigsawRegions[r][c];
+                        if (!selectedCell || (selectedCell.r !== r && selectedCell.c !== c)) {
+                            if (!isSameNum && !isCross) cell.style.backgroundColor = pastelColors[regId % pastelColors.length];
+                        }
+                        if (r > 0 && jigsawRegions[r-1][c] !== regId) cell.style.borderTop = "2px solid #475569";
+                        if (r < size - 1 && jigsawRegions[r+1][c] !== regId) cell.style.borderBottom = "2px solid #475569";
+                        if (c > 0 && jigsawRegions[r][c-1] !== regId) cell.style.borderLeft = "2px solid #475569";
+                        if (c < size - 1 && jigsawRegions[r][c+1] !== regId) cell.style.borderRight = "2px solid #475569";
+                    }
+
+                    if (mode === 'killer' && cellToCageId.length > 0) {
+                        cell.classList.add('killer-cell');
+                        let myCageId = cellToCageId[r][c];
+                        if (r === 0 || cellToCageId[r-1][c] !== myCageId) cell.classList.add('cage-t');
+                        if (r === size - 1 || cellToCageId[r+1][c] !== myCageId) cell.classList.add('cage-b');
+                        if (c === 0 || cellToCageId[r][c-1] !== myCageId) cell.classList.add('cage-l');
+                        if (c === size - 1 || cellToCageId[r][c+1] !== myCageId) cell.classList.add('cage-r');
+
+                        let cage = killerCages[myCageId];
+                        if (cage) {
+                            let sortedCells = [...cage.cells].sort((a,b) => (a.r !== b.r) ? a.r - b.r : a.c - b.c);
+                            if (sortedCells[0].r === r && sortedCells[0].c === c) {
+                                const sumSpan = document.createElement('span');
+                                sumSpan.className = "killer-sum";
+                                sumSpan.textContent = cage.displaySum;
+                                cell.appendChild(sumSpan);
+                            }
+                        }
+                    }
+
+                    if (isPerfect && mode !== 'jigsaw') {
+                        if (r > 0 && r % boxRowSize === 0) cell.style.borderTop = "1.5px solid #94a3b8";
+                        if (c > 0 && c % boxColSize === 0) cell.style.borderLeft = "1.5px solid #94a3b8";
+                    }
+
+                    if (val !== 0) {
+                        const numText = document.createElement('span');
+                        numText.textContent = size === 16 ? val.toString(16).toUpperCase() : val;
+                        numText.className = "z-10 relative";
+                        if (!fixed2D[r][c]) numText.className += " text-blue-600 font-extrabold";
+                        cell.appendChild(numText);
+                    } else {
+                        const memoSet = memoBoard2D[r][c];
+                        if (memoSet && memoSet.size > 0) {
+                            const memoGrid = document.createElement('div');
+                            memoGrid.className = "memo-grid";
+                            let memoCols = size <= 4 ? 2 : size <= 9 ? 3 : 4;
+                            memoGrid.style.gridTemplateColumns = `repeat(${memoCols}, 1fr)`;
+                            memoGrid.style.gridTemplateRows = `repeat(${memoCols}, 1fr)`;
+
+                            let totalSpots = memoCols * memoCols;
+                            for (let slot = 1; slot <= totalSpots; slot++) {
+                                const spotSpan = document.createElement('div');
+                                spotSpan.className = "memo-num";
+                                if (memoSet.has(slot)) {
+                                    spotSpan.textContent = size === 16 ? slot.toString(16).toUpperCase() : slot;
+                                }
+                                memoGrid.appendChild(spotSpan);
+                            }
+                            cell.appendChild(memoGrid);
+                        }
+                    }
+
+                    cell.addEventListener('click', () => {
+                        selectedCell = { r, c };
+                        render2DBoard();
+                    });
+
+                    container.appendChild(cell);
+                }
+            }
+
+            if (mode === 'futoshiki') renderFutoshikiInequalities();
+        }
+
+        function renderFutoshikiInequalities() {
+            const container = document.getElementById('boardContainer2D');
+            const boardRect = container.getBoundingClientRect();
+            
+            const gridPadding = window.innerWidth >= 768 ? 8 : 6;
+            const usableWidth = boardRect.width - (gridPadding * 2);
+            const cellSize = usableWidth / size;
+
+            document.querySelectorAll('.ineq-container').forEach(el => el.remove());
+
+            inequalities.forEach(ineq => {
+                const wrapper = document.createElement('div');
+                wrapper.className = "ineq-container";
+
+                const mark = document.createElement('div');
+                mark.className = "ineq-mark";
+
+                if (ineq.symbol === '<' || ineq.symbol === '>') {
+                    mark.textContent = ineq.symbol;
+                } else if (ineq.symbol === '^') {
+                    mark.textContent = '<';
+                    mark.style.transform = 'rotate(90deg)';
+                } else if (ineq.symbol === 'v') {
+                    mark.textContent = '>';
+                    mark.style.transform = 'rotate(90deg)';
+                }
+
+                wrapper.appendChild(mark);
+
+                const midX = ((ineq.c1 + ineq.c2) / 2) + 0.5;
+                const midY = ((ineq.r1 + ineq.r2) / 2) + 0.5;
+
+                wrapper.style.left = `${gridPadding + (midX * cellSize) - 7}px`;
+                wrapper.style.top = `${gridPadding + (midY * cellSize) - 7}px`;
+
+                container.appendChild(wrapper);
+            });
+        }
+
+        function renderKeypad() {
+            const keypad = document.getElementById('keypad');
+            keypad.innerHTML = '';
+
+            let keypadLimit = mode === '3d' ? size * size : size;
+            keypad.style.gridTemplateColumns = `repeat(3, 1fr)`;
+
+            for (let i = 1; i <= keypadLimit; i++) {
+                const btn = document.createElement('button');
+                btn.className = "bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-black py-2.5 md:py-3.5 rounded-xl shadow-sm text-sm md:text-lg transition duration-100 active:scale-95";
+                btn.textContent = keypadLimit === 16 ? i.toString(16).toUpperCase() : i;
+                btn.addEventListener('click', () => handleInput(i));
+                keypad.appendChild(btn);
+            }
+
+            const delBtn = document.createElement('button');
+            delBtn.className = "bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-black py-2.5 md:py-3 rounded-xl shadow-sm text-xs md:text-sm active:scale-95 transition";
+            delBtn.textContent = '지우기 🧹';
+            delBtn.addEventListener('click', () => handleInput(0));
+            
+            const memoBtn = document.createElement('button');
+            if (isMemoMode) {
+                memoBtn.className = "bg-blue-600 hover:bg-blue-700 border border-blue-600 text-white font-black py-2.5 md:py-3 rounded-xl shadow-sm text-xs md:text-sm active:scale-95 transition";
+                memoBtn.textContent = '✍️ 메모 ON';
+            } else {
+                memoBtn.className = "bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-black py-2.5 md:py-3 rounded-xl shadow-sm text-xs md:text-sm active:scale-95 transition";
+                memoBtn.textContent = '✍️ 메모 OFF';
+            }
+            memoBtn.addEventListener('click', () => toggleMemoMode());
+            
+            delBtn.className += " col-span-1";
+            memoBtn.className += " col-span-2";
+            keypad.appendChild(delBtn);
+            keypad.appendChild(memoBtn);
+        }
+
+        function handleInput(num) {
+            if (mode === '3d') {
+                if (!selectedCell3D) {
+                    showStatus('원하는 3D 칸을 "0.5초간 누르거나" "더블클릭"하여 선택 후 숫자를 입력하세요.', 'error');
+                    return;
+                }
+                const { f, r, c } = selectedCell3D;
+                const currCoord = get3DCoord(f, r, c, size);
+                if (fixed3D[currCoord.x][currCoord.y][currCoord.z]) return;
+
+                if (num === 0) {
+                    board3D[currCoord.x][currCoord.y][currCoord.z] = 0;
+                    memoBoard3D[currCoord.x][currCoord.y][currCoord.z].clear();
+                    render3DBoard();
+                    showStatus('값이 지워졌습니다.', 'info');
+                    return;
+                }
+
+                if (isMemoMode) {
+                    if (checkConflict3D(f, r, c, num)) {
+                        showStatus(`오류: 연결된 면 구역에 이미 숫자 ${num}이 존재하여 메모할 수 없습니다!`, 'error');
+                        return;
+                    }
+                    const memoSet = memoBoard3D[currCoord.x][currCoord.y][currCoord.z];
+                    if (memoSet.has(num)) memoSet.delete(num);
+                    else memoSet.add(num);
+                    render3DBoard();
+                } else {
+                    board3D[currCoord.x][currCoord.y][currCoord.z] = num;
+                    memoBoard3D[currCoord.x][currCoord.y][currCoord.z].clear();
+
+                    const idx = surfaceCoords.findIndex(u => u.x === currCoord.x && u.y === currCoord.y && u.z === currCoord.z);
+                    if (idx !== -1) {
+                        const sharedFaces = coordToFaces[idx];
+                        for (let face of sharedFaces) {
+                            const cIndices = faceToCoords[face];
+                            for (let cIdx of cIndices) {
+                                const coord = surfaceCoords[cIdx];
+                                if (memoBoard3D[coord.x][coord.y][coord.z]) {
+                                    memoBoard3D[coord.x][coord.y][coord.z].delete(num);
+                                }
+                            }
+                        }
+                    }
+
+                    render3DBoard();
+                    if (checkConflict3D(f, r, c, num)) {
+                        showStatus(`⚠️ 주의: 연결된 면 구역에 중복된 숫자 ${num}이 있습니다!`, 'error');
+                    } else {
+                        showStatus(`숫자 ${num}이 입력되었습니다.`, 'info');
+                    }
+                    checkAutoWin3D();
+                }
+            } else {
+                if (!selectedCell) {
+                    showStatus('먼저 입력할 보드의 칸을 선택하세요.', 'error');
+                    return;
+                }
+                const { r, c } = selectedCell;
+                if (fixed2D[r][c]) return;
+
+                if (num === 0) {
+                    board2D[r][c] = 0;
+                    memoBoard2D[r][c].clear();
+                    render2DBoard();
+                    showStatus('값이 지워졌습니다.', 'info');
+                    return;
+                }
+
+                const conflictType = checkConflict2D(r, c, num);
+
+                if (isMemoMode) {
+                    if (conflictType) {
+                        let msg = "해당 줄";
+                        if (conflictType === 'box') msg = `해당 박스(${Math.sqrt(size)}x${Math.sqrt(size)}) 구역`;
+                        if (conflictType === 'diagonal') msg = "해당 대각선 라인";
+                        if (conflictType === 'jigsaw') msg = "해당 직소 도형 구역";
+                        showStatus(`오류: ${msg}에 이미 숫자 ${num}이 존재하므로 메모에 기입할 수 없습니다!`, 'error');
+                        return;
+                    }
+
+                    const memoSet = memoBoard2D[r][c];
+                    if (memoSet.has(num)) memoSet.delete(num);
+                    else memoSet.add(num);
+                    render2DBoard();
+                } else {
+                    board2D[r][c] = num;
+                    memoBoard2D[r][c].clear();
+
+                    for (let i = 0; i < size; i++) {
+                        if (memoBoard2D[r][i]) memoBoard2D[r][i].delete(num);
+                        if (memoBoard2D[i][c]) memoBoard2D[i][c].delete(num);
+                    }
+
+                    let boxRowSize = Math.sqrt(size);
+                    let boxColSize = Math.sqrt(size);
+                    if (size === 6) { boxRowSize = 2; boxColSize = 3; }
+                    const isPerfect = Number.isInteger(boxRowSize);
+
+                    if (isPerfect && mode !== 'jigsaw') {
+                        let bR = Math.floor(r / boxRowSize) * boxRowSize;
+                        let bC = Math.floor(c / boxColSize) * boxColSize;
+                        for (let i = 0; i < boxRowSize; i++) {
+                            for (let j = 0; j < boxColSize; j++) {
+                                if (memoBoard2D[bR + i][bC + j]) memoBoard2D[bR + i][bC + j].delete(num);
+                            }
+                        }
+                    }
+
+                    if (mode === 'jigsaw' && jigsawRegions && jigsawRegions.length === size) {
+                        let myRegion = jigsawRegions[r][c];
+                        for (let i = 0; i < size; i++) {
+                            for (let j = 0; j < size; j++) {
+                                if (jigsawRegions[i][j] === myRegion) {
+                                    if (memoBoard2D[i][j]) memoBoard2D[i][j].delete(num);
+                                }
+                            }
+                        }
+                    }
+
+                    if (mode === 'diagonal') {
+                        if (r === c) {
+                            for (let i = 0; i < size; i++) {
+                                if (memoBoard2D[i][i]) memoBoard2D[i][i].delete(num);
+                            }
+                        }
+                        if (r === size - 1 - c) {
+                            for (let i = 0; i < size; i++) {
+                                if (memoBoard2D[i][size - 1 - i]) memoBoard2D[i][size - 1 - i].delete(num);
+                            }
+                        }
+                    }
+
+                    render2DBoard();
+
+                    if (conflictType) {
+                        let msg = "가로/세로 줄";
+                        if (conflictType === 'box') msg = "박스 격자 영역";
+                        if (conflictType === 'diagonal') msg = "X자 대각선 영역";
+                        if (conflictType === 'jigsaw') msg = "직소 변형 영역";
+                        showStatus(`⚠️ 주의: 연결된 ${msg}에 중복된 숫자 ${num}이 있습니다!`, 'error');
+                    } else {
+                        showStatus(`숫자 ${num}이 입력되었습니다.`, 'info');
+                    }
+                    checkAutoWin2D();
+                }
+            }
+        }
+
+        function checkAutoWin2D() {
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) { if (board2D[r][c] === 0) return; }
+            }
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (board2D[r][c] !== solution2D[r][c]) {
+                        showStatus('모든 칸이 채워졌지만, 틀린 부분이 있는 것 같습니다. 다시 검토해 보세요! 🔍', 'error');
+                        return;
+                    }
+                }
+            }
+            showCelebrationModal();
+        }
+
+        function checkAutoWin3D() {
+            for (let i = 0; i < surfaceCoords.length; i++) {
+                const coord = surfaceCoords[i];
+                if (board3D[coord.x][coord.y][coord.z] === 0) return;
+            }
+            for (let i = 0; i < surfaceCoords.length; i++) {
+                const coord = surfaceCoords[i];
+                if (board3D[coord.x][coord.y][coord.z] !== solution3D[coord.x][coord.y][coord.z]) {
+                    showStatus('모든 칸이 채워졌지만 오답이 있습니다. 입체를 회전해 가며 찾아보세요! 🔍', 'error');
+                    return;
+                }
+            }
+            showCelebrationModal();
+        }
+
+        function showCelebrationModal() {
+            const modal = document.getElementById('celebrationModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.querySelector('div').classList.remove('scale-95');
+                modal.querySelector('div').classList.add('scale-100');
+            }, 10);
+            showStatus('축하합니다! 완벽하게 격파하셨습니다! 🎉🏆', 'success');
+        }
+
+        function closeCelebrationModal() {
+            const modal = document.getElementById('celebrationModal');
+            modal.querySelector('div').classList.remove('scale-100');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 150);
+        }
+
+        function closeCelebrationAndNewGame() {
+            closeCelebrationModal();
+            startNewGame();
+        }
+
+        function resetCurrentGame() {
+            if (confirm("현재 퍼즐의 입력 값을 모두 비우고 처음부터 다시 시도하시겠습니까?")) {
+                if (mode === '3d') {
+                    for (let i = 0; i < surfaceCoords.length; i++) {
+                        const coord = surfaceCoords[i];
+                        if (!fixed3D[coord.x][coord.y][coord.z]) {
+                            board3D[coord.x][coord.y][coord.z] = 0;
+                            memoBoard3D[coord.x][coord.y][coord.z].clear();
+                        }
+                    }
+                    selectedCell3D = null;
+                    render3DBoard();
+                } else {
+                    for (let r = 0; r < size; r++) {
+                        for (let c = 0; c < size; c++) {
+                            if (!fixed2D[r][c]) {
+                                board2D[r][c] = 0;
+                                memoBoard2D[r][c].clear();
+                            }
+                        }
+                    }
+                    selectedCell = null;
+                    render2DBoard();
+                }
+                showStatus('입력 값이 완전 초기화되었습니다.', 'info');
+            }
+        }
+
+        function giveHint() {
+            if (hintLimit !== -1 && hintsUsed >= hintLimit) {
+                showStatus(`설정된 힌트 제한 횟수(${hintLimit}회)를 모두 사용하셨습니다!`, 'error');
+                return;
+            }
+
+            if (mode === '3d') {
+                let target = null;
+                if (selectedCell3D) {
+                    const { f, r, c } = selectedCell3D;
+                    const coord = get3DCoord(f, r, c, size);
+                    if (board3D[coord.x][coord.y][coord.z] === 0 || board3D[coord.x][coord.y][coord.z] !== solution3D[coord.x][coord.y][coord.z]) {
+                        target = coord;
+                    }
+                }
+                
+                if (!target) {
+                    let emptyCoords = [];
+                    for (let i = 0; i < surfaceCoords.length; i++) {
+                        const coord = surfaceCoords[i];
+                        if (board3D[coord.x][coord.y][coord.z] === 0 || board3D[coord.x][coord.y][coord.z] !== solution3D[coord.x][coord.y][coord.z]) {
+                            emptyCoords.push(coord);
+                        }
+                    }
+                    if (emptyCoords.length === 0) {
+                        showStatus('모든 셀이 올바르게 입력되어 힌트가 필요 없습니다.', 'success');
+                        return;
+                    }
+                    target = emptyCoords[Math.floor(Math.random() * emptyCoords.length)];
+                }
+
+                board3D[target.x][target.y][target.z] = solution3D[target.x][target.y][target.z];
+                fixed3D[target.x][target.y][target.z] = true;
+                memoBoard3D[target.x][target.y][target.z].clear();
+                
+                let foundFace = null;
+                for (let f = 0; f < 6; f++) {
+                    for (let r = 0; r < size; r++) {
+                        for (let c = 0; c < size; c++) {
+                            const fc = get3DCoord(f, r, c, size);
+                            if (fc.x === target.x && fc.y === target.y && fc.z === target.z) {
+                                foundFace = { f, r, c };
+                                break;
+                            }
+                        }
+                        if (foundFace) break;
+                    }
+                    if (foundFace) break;
+                }
+
+                selectedCell3D = foundFace;
+                hintsUsed++;
+                updateHintCounter();
+                render3DBoard();
+                showStatus(`힌트 정답이 채워졌습니다!`, 'success');
+                checkAutoWin3D();
+            } else {
+                let target = null;
+                if (selectedCell) {
+                    const { r, c } = selectedCell;
+                    if (board2D[r][c] === 0 || board2D[r][c] !== solution2D[r][c]) target = { r, c };
+                }
+
+                if (!target) {
+                    let emptyCells = [];
+                    for (let r = 0; r < size; r++) {
+                        for (let c = 0; c < size; c++) {
+                            if (board2D[r][c] === 0 || board2D[r][c] !== solution2D[r][c]) emptyCells.push({ r, c });
+                        }
+                    }
+                    if (emptyCells.length === 0) {
+                        showStatus('모든 셀이 해결되어 힌트가 필요 없습니다.', 'success');
+                        return;
+                    }
+                    target = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                }
+
+                board2D[target.r][target.c] = solution2D[target.r][target.c];
+                fixed2D[target.r][target.c] = true;
+                memoBoard2D[target.r][target.c].clear();
+
+                selectedCell = { r: target.r, c: target.c };
+                hintsUsed++;
+                updateHintCounter();
+                render2DBoard();
+                showStatus(`원하시는 위치에 힌트 정답이 채워졌습니다! 지우기가 안됩니다.`, 'success');
+                checkAutoWin2D();
+            }
+        }
+
+        function updateHintCounter() {
+            const counterEl = document.getElementById('hintCounter');
+            if (hintLimit === -1) counterEl.textContent = '무제한';
+            else counterEl.textContent = `${hintLimit - hintsUsed}회 남음`;
+        }
+
+        function showStatus(msg, type) {
+            const box = document.getElementById('statusBox');
+            box.textContent = msg;
+            if (type === 'success') box.className = "bg-emerald-50 text-emerald-800 border border-emerald-100 rounded-xl p-4 text-xs font-semibold text-center";
+            else if (type === 'error') box.className = "bg-rose-50 text-rose-800 border border-rose-100 rounded-xl p-4 text-xs font-semibold text-center";
+            else box.className = "bg-slate-100 text-slate-700 border border-slate-200 rounded-xl p-4 text-xs font-semibold text-center";
+        }
+
+        async function prepareAndPrint() {
+            const printGrid = document.getElementById('print-grid-container');
+            const printGridAns = document.getElementById('print-grid-container-ans');
+            
+            printGrid.innerHTML = '';
+            printGridAns.innerHTML = '';
+
+            let diffKorean = difficulty === 'v-easy' ? '아주 쉬움' : difficulty === 'easy' ? '쉬움' : difficulty === 'medium' ? '보통' : difficulty === 'hard' ? '어려움' : '아주 어려움';
+            let ruleDesc = ruleDescriptions[mode] || "스도쿠의 기본 규칙을 준수하여 칸을 채워보세요.";
+            document.getElementById('p-desc').textContent = `[문제 규칙] ${ruleDesc}`;
+            document.getElementById('p-desc-ans').textContent = `[정답지 해답] 위 본 문제를 해결한 검산용 정답 데이터 시트입니다.`;
+
+            if (mode === '3d') {
+                document.getElementById('p-title').textContent = `${size}x${size} 입체 정육면체(Cube) 실물 조립용 전개도 도안`;
+                document.getElementById('p-diff').textContent = `난이도 등급: ${diffKorean}`;
+                document.getElementById('p-title-ans').textContent = `${size}x${size} 입체 정육면체 전개도 (정답지)`;
+                document.getElementById('p-diff-ans').textContent = `난이도 등급: ${diffKorean}`;
+
+                printGrid.className = ""; 
+                printGridAns.className = "";
+                
+                const card = document.createElement('div');
+                card.className = "print-card w-full flex justify-center";
+                const canvas = document.createElement('canvas');
+                canvas.className = "print-canvas-cube";
+                canvas.width = 960; canvas.height = 1280;
+                card.appendChild(canvas);
+                printGrid.appendChild(card);
+
+                const cardAns = document.createElement('div');
+                cardAns.className = "print-card w-full flex justify-center";
+                const canvasAns = document.createElement('canvas');
+                canvasAns.className = "print-canvas-cube";
+                canvasAns.width = 960; canvasAns.height = 1280;
+                cardAns.appendChild(canvasAns);
+                printGridAns.appendChild(cardAns);
+
+                draw3DCubeDevelopmentToCanvas(canvas, board3D);
+                draw3DCubeDevelopmentToCanvas(canvasAns, solution3D);
+            } else {
+                document.getElementById('p-title').textContent = `${size}x${size} ${getModeTitleKorean(mode)} 수학 탐구 활동지`;
+                document.getElementById('p-diff').textContent = `난이도 등급: ${diffKorean}`;
+                document.getElementById('p-title-ans').textContent = `${size}x${size} ${getModeTitleKorean(mode)} 활동지 (정답지)`;
+                document.getElementById('p-diff-ans').textContent = `난이도 등급: ${diffKorean}`;
+
+                printGrid.className = "print-grid";
+                printGridAns.className = "print-grid";
+
+                if (printCache.length < 6) {
+                    showStatus(`⏳ 인쇄용 퍼즐을 완성 중입니다 (${printCache.length}/6개 완료). 잠시만 기다려주세요...`, 'info');
+                    while (printCache.length < 6) {
+                        let bundle = await generateSinglePuzzleBundleAsync();
+                        printCache.push(bundle);
+                    }
+                }
+
+                let puzzlesData = printCache;
+
+                for (let i = 0; i < 6; i++) {
+                    const card = document.createElement('div');
+                    card.className = "print-card";
+                    const canvas = document.createElement('canvas');
+                    canvas.className = "print-canvas";
+                    canvas.width = 600; canvas.height = 600;
+                    card.appendChild(canvas);
+                    printGrid.appendChild(card);
+
+                    draw2DPuzzleToCanvas(canvas, mode, puzzlesData[i].puz, puzzlesData[i]);
+                }
+
+                for (let i = 0; i < 6; i++) {
+                    const card = document.createElement('div');
+                    card.className = "print-card";
+                    const canvas = document.createElement('canvas');
+                    canvas.className = "print-canvas";
+                    canvas.width = 600; canvas.height = 600;
+                    card.appendChild(canvas);
+                    printGridAns.appendChild(card);
+
+                    draw2DPuzzleToCanvas(canvas, mode, puzzlesData[i].sol, puzzlesData[i], true);
+                }
+            }
+
+            setTimeout(() => { window.print(); }, 400);
+        }
+
+        function getModeTitleKorean(m) {
+            if (m === 'standard') return '일반 표준형 스도쿠';
+            if (m === 'diagonal') return '대각선 대칭형 스도쿠';
+            if (m === 'jigsaw') return '직소 폴리곤 스도쿠';
+            if (m === 'killer') return '사칙연산 융합형 킬러 스도쿠';
+            if (m === 'futoshiki') return '부등호 추론 스도쿠';
+            return '스도쿠';
+        }
+
+        function draw3DCubeDevelopmentToCanvas(canvas, targetBoardDataSource) {
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = "white";
+            ctx.fillRect(0, 0, 960, 1280);
+
+            const fSize = 280;
+            const originX = 60;
+            const originY = 80;
+
+            const faceOffsets = [
+                { f: 0, x: originX + fSize,     y: originY },             
+                { f: 1, x: originX + fSize,     y: originY + fSize * 2 }, 
+                { f: 2, x: originX,             y: originY + fSize },     
+                { f: 3, x: originX + fSize * 2, y: originY + fSize },     
+                { f: 4, x: originX + fSize,     y: originY + fSize },     
+                { f: 5, x: originX + fSize,     y: originY + fSize * 3 }  
+            ];
+
+            const glueTabs = [
+                { pts: [[originX + fSize, originY], [originX + fSize - 15, originY + 15], [originX + fSize - 15, originY + fSize - 15], [originX + fSize, originY + fSize]] },
+                { pts: [[originX + fSize * 2, originY], [originX + fSize * 2 + 15, originY + 15], [originX + fSize * 2 + 15, originY + fSize - 15], [originX + fSize * 2, originY + fSize]] },
+                { pts: [[originX, originY + fSize * 2], [originX + 15, originY + fSize * 2 + 15], [originX + fSize - 15, originY + fSize * 2 + 15], [originX + fSize, originY + fSize * 2]] },
+                { pts: [[originX + fSize * 2, originY + fSize * 2], [originX + fSize * 2 + 15, originY + fSize * 2 + 15], [originX + fSize * 3 - 15, originY + fSize * 2 + 15], [originX + fSize * 3, originY + fSize * 2]] },
+                { pts: [[originX + fSize, originY + fSize * 4], [originX + fSize + 15, originY + fSize * 4 + 15], [originX + fSize * 2 - 15, originY + fSize * 4 + 15], [originX + fSize * 2, originY + fSize * 4]] },
+                { pts: [[originX + fSize, originY + fSize * 3], [originX + fSize - 15, originY + fSize * 3 + 15], [originX + fSize - 15, originY + fSize * 4 - 15], [originX + fSize, originY + fSize * 4]] },
+                { pts: [[originX + fSize * 2, originY + fSize * 3], [originX + fSize * 2 + 15, originY + fSize * 3 + 15], [originX + fSize * 2 + 15, originY + fSize * 4 - 15], [originX + fSize * 2, originY + fSize * 4]] }
+            ];
+
+            ctx.fillStyle = "#f8fafc";
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+
+            glueTabs.forEach(tab => {
+                ctx.beginPath(); ctx.moveTo(tab.pts[0][0], tab.pts[0][1]);
+                for (let i = 1; i < tab.pts.length; i++) ctx.lineTo(tab.pts[i][0], tab.pts[i][1]);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+            });
+
+            ctx.setLineDash([]); 
+            const faceNames = ['Top (윗면)', 'Bottom (아랫면)', 'Left (왼쪽면)', 'Right (오른쪽면)', 'Front (앞면)', 'Back (뒷면)'];
+            const cellSize = fSize / size;
+
+            faceOffsets.forEach(info => {
+                const fx = info.x; const fy = info.y;
+                
+                ctx.save();
+                if (info.f === 5) {
+                    ctx.translate(fx + fSize / 2, fy + fSize / 2);
+                    ctx.rotate(Math.PI);
+                    ctx.translate(-(fx + fSize / 2), -(fy + fSize / 2));
+                }
+
+                ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 3;
+                ctx.strokeRect(fx, fy, fSize, fSize);
+
+                ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 0.5;
+                for (let r = 1; r < size; r++) {
+                    ctx.beginPath(); ctx.moveTo(fx, fy + r * cellSize); ctx.lineTo(fx + fSize, fy + r * cellSize); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(fx + r * cellSize, fy); ctx.lineTo(fx + r * cellSize, fy + fSize); ctx.stroke();
+                }
+
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.font = `bold ${size === 2 ? '42px' : size === 3 ? '32px' : '22px'} sans-serif`;
+
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        const coord = get3DCoord(info.f, r, c, size);
+                        let val = targetBoardDataSource[coord.x][coord.y][coord.z];
+                        if (val !== 0) {
+                            ctx.fillStyle = fixed3D[coord.x][coord.y][coord.z] ? "#0f172a" : "#2563eb";
+                            let textVal = (size === 4 && mode === '3d') ? val.toString(16).toUpperCase() : val;
+                            ctx.fillText(textVal.toString(), fx + c * cellSize + cellSize / 2, fy + r * cellSize + cellSize / 2);
+                        }
+                    }
+                }
+
+                ctx.fillStyle = "#475569"; 
+                ctx.font = "900 12px sans-serif";
+                ctx.textBaseline = "top";
+                ctx.fillText(faceNames[info.f], fx + fSize / 2, fy + 6);
+                
+                ctx.restore();
+            });
+        }
+
+        function draw2DPuzzleToCanvas(canvas, pMode, gridData, cacheData, isAnsMode = false) {
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = "white"; ctx.fillRect(0, 0, 600, 600);
+            const cellSize = 600 / size;
+
+            if (pMode === 'jigsaw' && cacheData.canvasJigsaw) {
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        let regId = cacheData.canvasJigsaw[r][c];
+                        ctx.fillStyle = pastelColors[regId % pastelColors.length];
+                        ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+
+            if (pMode === 'diagonal') {
+                ctx.fillStyle = "#f4fbf7";
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        if (r === c || r === (size - 1 - c)) ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
+                    }
+                }
+            }
+
+            ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 0.5;
+            for (let r = 0; r <= size; r++) {
+                ctx.beginPath(); ctx.moveTo(0, r * cellSize); ctx.lineTo(600, r * cellSize); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(r * cellSize, 0); ctx.lineTo(r * cellSize, 600); ctx.stroke();
+            }
+
+            ctx.fillStyle = isAnsMode ? "#2563eb" : "#0f172a";
+            ctx.textAlign = "center"; 
+            ctx.textBaseline = "middle";
+            ctx.font = `bold ${size === 16 ? '24px' : size === 9 ? '36px' : '46px'} sans-serif`;
+
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (gridData[r][c] !== 0) {
+                        let textVal = size === 16 ? gridData[r][c].toString(16).toUpperCase() : gridData[r][c];
+                        ctx.fillText(textVal, c * cellSize + cellSize / 2, r * cellSize + cellSize / 2);
+                    }
+                }
+            }
+
+            let boxRowSize = Math.sqrt(size); let boxColSize = Math.sqrt(size);
+            if (size === 6) { boxRowSize = 2; boxColSize = 3; }
+            const isPerfect = Number.isInteger(boxRowSize);
+
+            if (isPerfect && pMode !== 'jigsaw') {
+                ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2;
+                for (let r = 0; r <= size; r += boxRowSize) { ctx.beginPath(); ctx.moveTo(0, r * cellSize); ctx.lineTo(600, r * cellSize); ctx.stroke(); }
+                for (let c = 0; c <= size; c += boxColSize) { ctx.beginPath(); ctx.moveTo(c * cellSize, 0); ctx.lineTo(c * cellSize, 600); ctx.stroke(); }
+            }
+
+            if (pMode === 'jigsaw' && cacheData.canvasJigsaw) {
+                ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 3.5;
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        let regId = cacheData.canvasJigsaw[r][c];
+                        let x = c * cellSize; let y = r * cellSize;
+                        if (r > 0 && cacheData.canvasJigsaw[r-1][c] !== regId) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x+cellSize, y); ctx.stroke(); }
+                        if (r < size - 1 && cacheData.canvasJigsaw[r+1][c] !== regId) { ctx.beginPath(); ctx.moveTo(x, y+cellSize); ctx.lineTo(x+cellSize, y+cellSize); ctx.stroke(); }
+                        if (c > 0 && cacheData.canvasJigsaw[r][c-1] !== regId) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y+cellSize); ctx.stroke(); }
+                        if (c < size - 1 && cacheData.canvasJigsaw[r][c+1] !== regId) { ctx.beginPath(); ctx.moveTo(x+cellSize, y); ctx.lineTo(x+cellSize, y+cellSize); ctx.stroke(); }
+                    }
+                }
+            }
+
+            if (pMode === 'killer' && size === 9 && cacheData.kData) {
+                let canvasKillerCages = cacheData.kData.cages;
+                let canvasCellToCageId = cacheData.kData.cageMap;
+                ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        let myCageId = canvasCellToCageId[r][c];
+                        let x = c * cellSize; let y = r * cellSize;
+                        if (r === 0 || canvasCellToCageId[r-1][c] !== myCageId) { ctx.beginPath(); ctx.moveTo(x+4, y+4); ctx.lineTo(x+cellSize-4, y+4); ctx.stroke(); }
+                        if (r === size - 1 || canvasCellToCageId[r+1][c] !== myCageId) { ctx.beginPath(); ctx.moveTo(x+4, y+cellSize-4); ctx.lineTo(x+cellSize-4, y+cellSize-4); ctx.stroke(); }
+                        if (c === 0 || canvasCellToCageId[r][c-1] !== myCageId) { ctx.beginPath(); ctx.moveTo(x+4, y+4); ctx.lineTo(x+4, y+cellSize-4); ctx.stroke(); }
+                        if (c === size - 1 || canvasCellToCageId[r][c+1] !== myCageId) { ctx.beginPath(); ctx.moveTo(x+cellSize-4, y+4); ctx.lineTo(x+cellSize-4, y+cellSize-4); ctx.stroke(); }
+
+                        let cage = canvasKillerCages[myCageId];
+                        if (cage) {
+                            let sortedCells = [...cage.cells].sort((a,b) => (a.r !== b.r) ? a.r - b.r : a.c - b.c);
+                            if (sortedCells[0].r === r && sortedCells[0].c === c) {
+                                ctx.fillStyle = "#334155"; ctx.font = "bold 13px sans-serif";
+                                ctx.textBaseline = "top"; ctx.textAlign = "left";
+                                ctx.fillText(cage.displaySum, x + 8, y + 8);
+                            }
+                        }
+                    }
+                }
+                ctx.setLineDash([]);
+            }
+
+            if (pMode === 'futoshiki' && size === 9 && cacheData.canvasInequalities) {
+                cacheData.canvasInequalities.forEach(ineq => {
+                    let midX = ((ineq.c1 + ineq.c2) / 2) + 0.5;
+                    let midY = ((ineq.r1 + ineq.r2) / 2) + 0.5;
+                    let px = midX * cellSize; let py = midY * cellSize;
+
+                    ctx.save();
+                    ctx.translate(px, py);
+                    ctx.fillStyle = "#1e293b"; ctx.font = "900 16px Arial";
+                    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+                    if (ineq.symbol === '<' || ineq.symbol === '>') {
+                        ctx.fillText(ineq.symbol, 0, 0);
+                    } else if (ineq.symbol === '^') {
+                        ctx.rotate(Math.PI / 2);
+                        ctx.fillText('<', 0, 0);
+                    } else if (ineq.symbol === 'v') {
+                        ctx.rotate(Math.PI / 2);
+                        ctx.fillText('>', 0, 0);
+                    }
+                    ctx.restore();
+                });
+            }
+        }
+
+        window.addEventListener('resize', () => { if (mode === 'futoshiki') renderFutoshikiInequalities(); });
+    </script>
+</body>
+</html>

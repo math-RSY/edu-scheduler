@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>원클릭 수학 쌍둥이 활동지 자동 생성기</title>
+    
+    <!-- MathJax 수식 자동 변환 엔진 -->
+    <script>
+    MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      }
+    };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; margin: 20px; background-color: #f0f2f5; line-height: 1.4; }
+        .container { max-width: 950px; margin: 0 auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        
+        /* 컨트롤 패널 */
+        .control-panel { background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef; margin-bottom: 20px; }
+        h2 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 8px; margin-top: 5px; }
+        label { font-weight: bold; margin-top: 10px; display: block; color: #34495e; }
+        select, input, button { font-size: 14px; padding: 10px; border-radius: 5px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+        
+        .btn-generate { background-color: #9b59b6; color: white; border: none; font-size: 16px; font-weight: bold; cursor: pointer; padding: 14px; }
+        .btn-generate:hover { background-color: #8e44ad; }
+        .btn-print { background-color: #e67e22; color: white; border: none; font-size: 16px; font-weight: bold; cursor: pointer; padding: 12px; width: 100%; }
+        
+        /* 로딩 상태 표시 */
+        #loadingMsg { display: none; text-align: center; color: #8e44ad; font-weight: bold; font-size: 16px; margin: 10px 0; }
+        
+        /* A4 종이 양식 */
+        #paperArea { background: white; padding: 0; margin-top: 10px; }
+        .page-sheet {
+            border: 1px solid #ccc;
+            padding: 12mm 12mm;
+            margin-bottom: 30px;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.05);
+            min-height: 260mm;
+            box-sizing: border-box;
+            page-break-after: always;
+            break-after: page;
+        }
+
+        .doc-title { font-size: 20px; font-weight: bold; text-align: center; margin-bottom: 10px; color: #1a252f; border-bottom: 2px solid #2c3e50; padding-bottom: 6px; }
+        .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        .info-table td { border: 1px solid #333; padding: 5px 10px; text-align: center; font-size: 14px; }
+        .info-table .bg-gray { background-color: #f2f2f2; font-weight: bold; width: 15%; }
+        .sheet-content { font-size: 14.5px; line-height: 1.5; }
+
+        @media print {
+            body { background: white; margin: 0; }
+            .control-panel, .no-print { display: none !important; }
+            .container { max-width: 100%; box-shadow: none; padding: 0; margin: 0; }
+            .page-sheet { border: none; padding: 0; margin: 0; box-shadow: none; min-height: auto; page-break-after: always; break-after: page; }
+            .page-sheet:last-child { page-break-after: auto; break-after: auto; }
+            @page { size: A4 portrait; margin: 12mm; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="control-panel no-print">
+        <h2>⚡ 원클릭 수학 활동지 자동 생성기</h2>
+        
+        <label>1. Google Gemini API 키 입력 (최초 1회만 입력 시 저장됨)</label>
+        <input type="password" id="apiKey" placeholder="AI Studio에서 발급받은 API 키를 입력하세요..." onchange="saveApiKey()">
+
+        <label>2. 과목 및 세부 소단원 선택</label>
+        <select id="schoolLevel" onchange="updateSubunits()">
+            <option value="">-- 과목을 선택하세요 --</option>
+            <optgroup label="중등 과정">
+                <option value="중학교 1학년">중학교 1학년</option>
+                <option value="중학교 2학년">중학교 2학년</option>
+                <option value="중학교 3학년">중학교 3학년</option>
+            </optgroup>
+            <optgroup label="고등 과정">
+                <option value="고등학교 공통수학1">고등학교 공통수학1</option>
+                <option value="고등학교 공통수학2">고등학교 공통수학2</option>
+                <option value="고등학교 수학Ⅰ (대수)">고등학교 수학Ⅰ (대수)</option>
+                <option value="고등학교 수학Ⅱ (미적분Ⅰ)">고등학교 수학Ⅱ (미적분Ⅰ)</option>
+                <option value="고등학교 확률과 통계">고등학교 확률과 통계</option>
+                <option value="고등학교 미적분">고등학교 미적분</option>
+                <option value="고등학교 기하">고등학교 기하</option>
+            </optgroup>
+        </select>
+
+        <select id="subunit">
+            <option value="">-- 소단원을 선택하세요 --</option>
+        </select>
+
+        <button class="btn-generate" onclick="generateAuto()">🚀 원클릭 AI 활동지 자동 생성하기</button>
+        <div id="loadingMsg">⏳ AI가 3가지 유형의 활동지와 정답지를 작성 중입니다. 잠시만 기다려주세요...</div>
+    </div>
+
+    <!-- 출력 종이 영역 -->
+    <div id="paperArea">
+        <div class="page-sheet">
+            <div class="doc-title displayTitle">수학 손글씨 활동지 (유형 1)</div>
+            <table class="info-table">
+                <tr><td class="bg-gray">학 번</td><td contenteditable="true" style="width: 35%;"></td><td class="bg-gray">이 름</td><td contenteditable="true" style="width: 35%;"></td></tr>
+            </table>
+            <div id="studentContent1" class="sheet-content" contenteditable="true">
+                <p style="color: #aaa; text-align: center; margin-top: 100px;">[과목 선택 후 버튼을 누르면 이 곳에 유형 1 활동지가 자동 배치됩니다.]</p>
+            </div>
+        </div>
+
+        <div class="page-sheet">
+            <div class="doc-title displayTitle">수학 손글씨 활동지 (유형 2)</div>
+            <table class="info-table">
+                <tr><td class="bg-gray">학 번</td><td contenteditable="true" style="width: 35%;"></td><td class="bg-gray">이 름</td><td contenteditable="true" style="width: 35%;"></td></tr>
+            </table>
+            <div id="studentContent2" class="sheet-content" contenteditable="true">
+                <p style="color: #aaa; text-align: center; margin-top: 100px;">[유형 2 활동지 구역]</p>
+            </div>
+        </div>
+
+        <div class="page-sheet">
+            <div class="doc-title displayTitle">수학 손글씨 활동지 (유형 3)</div>
+            <table class="info-table">
+                <tr><td class="bg-gray">학 번</td><td contenteditable="true" style="width: 35%;"></td><td class="bg-gray">이 름</td><td contenteditable="true" style="width: 35%;"></td></tr>
+            </table>
+            <div id="studentContent3" class="sheet-content" contenteditable="true">
+                <p style="color: #aaa; text-align: center; margin-top: 100px;">[유형 3 활동지 구역]</p>
+            </div>
+        </div>
+
+        <div class="page-sheet">
+            <h3 style="border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 15px;">🔑 [교사용 정답 및 풀이 (유형 1~3 전체)]</h3>
+            <div id="teacherContent" class="sheet-content" contenteditable="true">
+                <p style="color: #aaa; text-align: center; margin-top: 100px;">[교사용 정답 구역]</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="no-print" style="margin-top: 20px;">
+        <button class="btn-print" onclick="window.print()">🖨️ 활동지 전체 인쇄 / PDF 저장 (학생용 3장 + 교사용 1장)</button>
+    </div>
+</div>
+
+<script>
+const unitData = {
+    "중학교 1학년": ["소수와 합성수", "소인수분해", "최대공약수와 최소공배수", "정수와 유리수의 뜻/대소", "정수와 유리수의 사칙연산", "문자의 사용과 식의 계산", "일차방정식의 풀이", "일차방정식의 활용", "좌표평면과 그래프", "정비례와 반비례"],
+    "중학교 2학년": ["유리수와 순환소수", "단항식의 계산", "다항식의 계산", "일차부등식의 풀이", "일차부등식의 활용", "연립일차방정식의 풀이", "연립방정식의 활용", "일차함수와 그래프", "일차함수의 식 구하기", "삼각형의 성질 (외심/내심)", "사각형의 성질", "도형의 닮음", "피타고라스 정리", "확률과 그 계산"],
+    "중학교 3학년": ["제곱근의 뜻과 성질", "근호를 포함한 식의 계산", "다항식의 곱셈 공식", "인수분해 공식", "이차방정식의 풀이", "이차방정식의 활용", "이차함수의 그래프", "삼각비의 뜻과 값", "삼각비의 활용", "원주각의 성질"],
+    "고등학교 공통수학1": ["다항식의 사칙연산", "항등식과 나머지정리", "인수분해", "복소수의 연산", "이차방정식의 판별식", "근과 계수의 관계", "이차방정식과 이차함수", "삼·사차방정식", "연립이차방정식", "연립일차부등식과 이차부등식", "행렬과 그 연산"],
+    "고등학교 공통수학2": ["평면좌표와 선분의 내분", "직선의 방정식", "원의 방정식", "도형의 평행이동과 대칭이동", "집합의 연산", "명제와 조건", "함수의 뜻과 그래프", "합성함수와 역함수", "유리함수", "무리함수", "순열과 조합"],
+    "고등학교 수학Ⅰ (대수)": ["지수의 확장과 거듭제곱근", "로그의 뜻과 성질", "지수함수와 로그함수", "지수/로그 방정식과 부등식", "삼각함수의 뜻과 성질", "삼각함수의 그래프", "사인법칙과 코사인법칙", "등차수열과 등비수열", "수열의 합 (Σ)", "수학적 귀납법"],
+    "고등학교 수학Ⅱ (미적분Ⅰ)": ["함수의 극한", "함수의 연속", "미분계수와 도함수", "접선의 방정식", "극대·극소와 그래프 개형", "방정식·부등식과 미분", "속도와 가속도", "부정적분과 정적분", "정적분의 활용 (넓이/거리)"],
+    "고등학교 확률과 통계": ["원순열과 중복순열", "중복조합", "이항정리", "확률의 뜻과 기본 성질", "조건부확률과 사건의 독립", "이항분포와 정규분포", "모평균의 추정"],
+    "고등학교 미적분": ["수열의 극한과 급수", "지수/로그/삼각함수의 미분", "여러 가지 미분법", "치환적분법과 부분적분법", "정적분의 활용 (부피/길이)"],
+    "고등학교 기하": ["이차곡선 (포물선/타원/쌍곡선)", "평면벡터의 연산과 내적", "공간도형과 삼수선 정리", "공간좌표와 구의 방정식"]
+};
+
+// 키 로드 및 저장
+window.onload = function() {
+    const savedKey = localStorage.getItem("gemini_api_key");
+    if(savedKey) document.getElementById("apiKey").value = savedKey;
+}
+
+function saveApiKey() {
+    const key = document.getElementById("apiKey").value.trim();
+    localStorage.setItem("gemini_api_key", key);
+}
+
+function updateSubunits() {
+    const level = document.getElementById("schoolLevel").value;
+    const subSelect = document.getElementById("subunit");
+    subSelect.innerHTML = '<option value="">-- 소단원 선택 --</option>';
+    if (level && unitData[level]) {
+        unitData[level].forEach(u => {
+            let opt = document.createElement("option");
+            opt.value = u; opt.textContent = u;
+            subSelect.appendChild(opt);
+        });
+    }
+}
+
+async function generateAuto() {
+    const apiKey = document.getElementById("apiKey").value.trim();
+    const level = document.getElementById("schoolLevel").value;
+    const unit = document.getElementById("subunit").value;
+
+    if(!apiKey) return alert("Gemini API 키를 입력해 주세요.");
+    if(!level || !unit) return alert("과목과 소단원을 선택해 주세요.");
+
+    // 제목 업데이트
+    let titles = document.getElementsByClassName("displayTitle");
+    for(let t of titles) { t.innerText = `${level} - ${unit}`; }
+
+    // 로딩 시작
+    document.getElementById("loadingMsg").style.display = "block";
+
+    const promptText = `과목: ${level} / 소단원: ${unit}
+이 소단원에서 서로 다른 주요 출제 유형 3가지를 선정하여 각 유형별로 A4 1페이지에 딱 맞도록 작성해 줘.
+
+[작성 규칙]
+1. 맨 위에 제목(# 중학교...)이나 구분선(---)을 절대로 출력하지 마세요.
+2. 모든 수식/기호/변수는 반드시 LaTeX($ ... $)로 감싸세요.
+3. 반드시 아래의 태그 구분을 똑같이 지켜서 출력하세요.
+
+===유형 1===
+💡 **핵심 개념**: (유형 1 관련 핵심 공식/성질 1줄)
+📌 **[대표 예제 1]**: (전형적인 기본 문제 1개 및 Step 1~3 완벽 풀이)
+✏️ **[쌍둥이 문제 1-1]**: (대표 예제와 동일 유형 숫자 변형)
+- **[풀이 작성 공간]**:
+  Step 1. ( __________________________________________________ )
+  Step 2. ( __________________________________________________ )
+  Step 3. ( __________________________________________________ )
+  * 정답: (          )
+✏️ **[쌍둥이 문제 1-2]**: (대표 예제와 동일 유형 응용 변형)
+- **[풀이 작성 공간]**:
+  Step 1. ( __________________________________________________ )
+  Step 2. ( __________________________________________________ )
+  Step 3. ( __________________________________________________ )
+  * 정답: (          )
+
+===유형 2===
+💡 **핵심 개념**: (유형 2 관련 핵심 공식/성질 1줄)
+📌 **[대표 예제 2]**: (전형적인 기본 문제 1개 및 Step 1~3 완벽 풀이)
+✏️ **[쌍둥이 문제 2-1]**: (숫자 변형)
+- **[풀이 작성 공간]**:
+  Step 1. ( __________________________________________________ )
+  Step 2. ( __________________________________________________ )
+  Step 3. ( __________________________________________________ )
+  * 정답: (          )
+✏️ **[쌍둥이 문제 2-2]**: (응용 변형)
+- **[풀이 작성 공간]**:
+  Step 1. ( __________________________________________________ )
+  Step 2. ( __________________________________________________ )
+  Step 3. ( __________________________________________________ )
+  * 정답: (          )
+
+===유형 3===
+💡 **핵심 개념**: (유형 3 관련 핵심 공식/성질 1줄)
+📌 **[대표 예제 3]**: (전형적인 기본 문제 1개 및 Step 1~3 완벽 풀이)
+✏️ **[쌍둥이 문제 3-1]**: (숫자 변형)
+- **[풀이 작성 공간]**:
+  Step 1. ( __________________________________________________ )
+  Step 2. ( __________________________________________________ )
+  Step 3. ( __________________________________________________ )
+  * 정답: (          )
+✏️ **[쌍둥이 문제 3-2]**: (응용 변형)
+- **[풀이 작성 공간]**:
+  Step 1. ( __________________________________________________ )
+  Step 2. ( __________________________________________________ )
+  Step 3. ( __________________________________________________ )
+  * 정답: (          )
+
+===교사용 정답===
+- **유형 1 정답 및 해설**: 
+- **유형 2 정답 및 해설**: 
+- **유형 3 정답 및 해설**: `;
+
+    try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts: [{ text: promptText }] }]
+            })
+        });
+
+        const data = await response.json();
+        
+        if (data.error) {
+            alert("API 오류가 발생했습니다. 키를 확인해 주세요: " + data.error.message);
+            document.getElementById("loadingMsg").style.display = "none";
+            return;
+        }
+
+        let rawText = data.candidates[0].content.parts[0].text;
+        rawText = rawText.replace(/---/g, '');
+
+        // 교사용 정답 분리
+        let teacherSplit = rawText.split(/===교사용 정답===|🔑 \[교사용 정답/);
+        let studentAll = teacherSplit[0] || "";
+        let teacherAll = teacherSplit[1] || "정답 정보가 없습니다.";
+
+        // 유형 1, 2, 3 분리
+        let typeSplits = studentAll.split(/===유형\s*[123]===/);
+        
+        let type1 = typeSplits[1] || "";
+        let type2 = typeSplits[2] || "";
+        let type3 = typeSplits[3] || "";
+
+        document.getElementById("studentContent1").innerHTML = type1.trim().replace(/\n/g, '<br>');
+        document.getElementById("studentContent2").innerHTML = type2.trim().replace(/\n/g, '<br>');
+        document.getElementById("studentContent3").innerHTML = type3.trim().replace(/\n/g, '<br>');
+        document.getElementById("teacherContent").innerHTML = teacherAll.trim().replace(/\n/g, '<br>');
+
+        // 수식 렌더링
+        if (window.MathJax) {
+            await MathJax.typesetPromise([document.getElementById("paperArea")]);
+        }
+
+    } catch (err) {
+        alert("통신 중 오류가 발생했습니다: " + err.message);
+    } finally {
+        document.getElementById("loadingMsg").style.display = "none";
+    }
+}
+</script>
+
+</body>
+</html>

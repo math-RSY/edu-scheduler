@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>2인용 장기 by(D.A.D.)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 1. 브라우저 여백 완벽 제거 (CSS Reset) */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box; 
+        }
+
+        :root {
+            /* --- 기본 변수 --- */
+            --min-cell-size: 40px; 
+            --padding: 20px; 
+            
+            /* ⭐ 기본 설정 (세로 모드/Portrait): 가로 폭 (100vw) 기준으로 셀 크기 결정 (가로 8칸 기준) ⭐ */
+            --cell-size: max(var(--min-cell-size), calc((100vw - 2 * var(--padding) - 4px) / 8)); 
+            
+            --rows: 10;
+            --cols: 9;
+            --line-thickness: 1px; 
+            --palace-line-thickness: 2px; 
+            --janggi-font: 'Nanum Pen Script', 'Malgun Gothic', sans-serif;
+            --piece-ratio-x-large: 0.90; 
+            --piece-ratio-large: 0.80;  
+            --piece-ratio-small: 0.55;  
+            --font-ratio-x-large: 0.55; 
+            --font-ratio-large: 0.50;  
+            --font-ratio-small: 0.55;  
+            /* 글자색: 초(짙은 남색), 한(짙은 빨강) */
+            --cho-text-color: #00008b; 
+            --han-text-color: #9a0707; 
+        }
+
+        /* ⭐ 가로 모드 (Landscape) 및 PC: 뷰포트 높이 (100vh) 기준으로 셀 크기 결정 (세로 9칸 기준) ⭐ */
+        @media screen and (orientation: landscape) {
+            :root {
+                --cell-size: max(var(--min-cell-size), calc((100vh - 2 * var(--padding) - 4px) / 9));
+            }
+        }
+        
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center; 
+            min-height: 100vh;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            
+            /* 드래그(스크롤) 허용 유지 */
+            overflow-x: auto; 
+            overflow-y: auto; 
+        }
+        
+        /* 제목/상태창 여백 조정 */
+        h1 { color: #333; margin-top: 5px; margin-bottom: 5px; font-size: 1.5em; }
+        #status { font-size: 1.1em; margin-bottom: 5px; font-weight: bold; height: 25px; }
+        
+        #board-container { 
+            position: relative; 
+            background-color: #e5b95f; 
+            border: 4px solid #6d4c41; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); 
+            padding: 0; 
+            box-sizing: content-box;
+            opacity: 0; 
+            transition: opacity 0.5s;
+            /* width/height는 --cell-size 변수를 기준으로 고정됨 */
+            width: calc(8 * var(--cell-size) + var(--line-thickness) + 2 * var(--padding));
+            max-width: none; 
+            height: calc(9 * var(--cell-size) + var(--line-thickness) + 2 * var(--padding)); 
+            margin-top: 5px;
+            margin-bottom: 5px;
+        }
+        
+        #board-container.active { opacity: 1; }
+
+        #board { 
+            display: grid; 
+            margin: var(--padding); 
+            grid-template-columns: repeat(8, var(--cell-size)); 
+            grid-template-rows: repeat(9, var(--cell-size));
+            border: var(--line-thickness) solid #6d4c41; 
+            width: calc(8 * var(--cell-size) + var(--line-thickness));
+            height: calc(9 * var(--cell-size) + var(--line-thickness));
+        }
+        
+        .line { 
+            border-right: var(--line-thickness) solid #6d4c41; 
+            border-bottom: var(--line-thickness) solid #6d4c41; 
+            position: relative; 
+            width: var(--cell-size);
+            height: var(--cell-size);
+        }
+
+        /* --- 궁성 (Palace) --- */
+        .palace-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .palace {
+            position: absolute;
+            width: calc(2 * var(--cell-size)); 
+            height: calc(2 * var(--cell-size));
+            border: var(--palace-line-thickness) solid #6d4c41;
+            box-sizing: content-box; 
+            margin: calc(-1 * var(--palace-line-thickness)); 
+        }
+        
+        #palace-han { 
+            top: var(--padding); 
+            left: calc(var(--padding) + 3 * var(--cell-size) + var(--line-thickness) / 2); 
+            transform: translateX(calc(-1 * var(--line-thickness) / 2)); 
+        }
+        #palace-cho { 
+            top: calc(var(--padding) + 7 * var(--cell-size) + var(--line-thickness) / 2); 
+            left: calc(var(--padding) + 3 * var(--cell-size) + var(--line-thickness) / 2); 
+            transform: translateX(calc(-1 * var(--line-thickness) / 2)); 
+        }
+        
+        .palace .palace-line-overlay::before, .palace .palace-line-overlay::after {
+            content: ''; position: absolute; background-color: #6d4c41; height: var(--palace-line-thickness);
+            width: calc(2 * 1.41421356 * var(--cell-size)); 
+            transform-origin: 0 0;
+        }
+        .palace .palace-line-overlay::before { top: 0; left: 0; transform: rotate(45deg); transform-origin: top left;}
+        .palace .palace-line-overlay::after { top: 0; right: 0; transform: rotate(-45deg); transform-origin: top right;}
+
+
+        /* --- 기물 배치 위치 (Piece Spot) --- */
+        .piece-spot { 
+            position: absolute; 
+            width: var(--cell-size); 
+            height: var(--cell-size); 
+            cursor: pointer; z-index: 10; 
+            top: calc(var(--padding) + var(--cell-size) * var(--r-val) + var(--line-thickness));
+            left: calc(var(--padding) + var(--cell-size) * var(--c-val) + var(--line-thickness));
+            transform: translate(-50%, -50%); 
+            box-shadow: none; 
+            border-radius: 0;
+        }
+        
+        /* 장기판 점 스타일 */
+        .janggi-dot::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px; 
+            height: 8px; 
+            background-color: #6d4c41; 
+            border-radius: 50%;
+            z-index: 5; 
+            pointer-events: none;
+        }
+
+        .piece { 
+            position: absolute; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); z-index: 20; display: flex;
+            justify-content: center; align-items: center;
+            font-weight: bold; box-sizing: border-box; 
+            transition: transform 0.3s ease-out; 
+            height: var(--piece-width); 
+            font-family: var(--janggi-font);
+            border: 1px solid transparent; 
+            box-shadow: 0 0 0 1px #333; 
+            border-radius: 0; 
+            clip-path: polygon(
+                29.3% 0%, 70.7% 0%, 100% 29.3%, 100% 70.7%, 
+                70.7% 100%, 29.3% 100%, 0% 70.7%, 0% 29.3%
+            );
+        }
+        
+        /* --- 기물 크기 및 색상 --- */
+        .piece[data-type="K"] { 
+            --piece-width: calc(var(--cell-size) * var(--piece-ratio-x-large)); 
+            width: var(--piece-width); 
+            font-size: calc(var(--piece-width) * var(--font-ratio-x-large)); 
+        } 
+        .piece[data-type="C"], .piece[data-type="P"], .piece[data-type="H"], .piece[data-type="E"] { 
+            --piece-width: calc(var(--cell-size) * var(--piece-ratio-large)); 
+            width: var(--piece-width); 
+            font-size: calc(var(--piece-width) * var(--font-ratio-large)); 
+        } 
+        .piece[data-type="S"], .piece[data-type="Z"] { 
+             --piece-width: calc(var(--cell-size) * var(--piece-ratio-small)); 
+             width: var(--piece-width); 
+             font-size: calc(var(--piece-width) * var(--font-ratio-small)); 
+        } 
+        
+        .cho { background-color: #87cefa; color: var(--cho-text-color); } 
+        .han { background-color: #d9534f; color: var(--han-text-color); }
+        
+        .han .piece { font-family: 'Malgun Gothic', 'Nanum Gothic', sans-serif; font-weight: 700; }
+        .cho .piece { font-family: 'Nanum Pen Script', sans-serif; font-weight: 400; }
+        
+        /* 한나라 기물 뒤집기 (전통 스타일) */
+        .han.rotated .piece { color: transparent !important; line-height: 0; }
+        .han.rotated .piece::after {
+             content: attr(data-content); position: absolute; top: 50%; left: 50%; 
+             transform: translate(-50%, -50%) rotate(180deg); 
+             color: var(--han-text-color); 
+             font-size: inherit; line-height: 1; 
+             font-family: 'Malgun Gothic', 'Nanum Gothic', sans-serif;
+        }
+
+        /* --- 게임 상태 표시 (선택된 기물) --- */
+        .selected .piece { 
+            border: 4px solid #ffeb3b; 
+            box-shadow: 0 0 0 2px #ffeb3b, 0 0 15px 5px rgba(255, 255, 0, 0.8); 
+        }
+
+        .movable-target-marker { 
+            width: calc(var(--cell-size) * var(--piece-ratio-x-large)); 
+            height: calc(var(--cell-size) * var(--piece-ratio-x-large));
+            background-color: rgba(0, 255, 0, 0.4); 
+            border-radius: 50%; 
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 15;
+        }
+        
+        /* --- 선택 화면 버튼 스타일 --- */
+        .action-button { padding: 8px 12px; font-size: 0.9em; cursor: pointer; border: none; border-radius: 4px; transition: background-color 0.3s; white-space: nowrap; margin: 0 5px; }
+        #undoButton { background-color: #f39c12; color: white; }
+        #undoButton:hover:not(:disabled) { background-color: #da190b; }
+        #undoButton:disabled { background-color: #cccccc; cursor: not-allowed; }
+        #selection-screen { display: none; flex-direction: column; align-items: center; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); max-width: 90vw; }
+        #selection-screen.active { display: flex; }
+        
+        .selection-group { margin-bottom: 10px; text-align: center; }
+        
+        .selection-group .config-buttons { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 10px; 
+            max-width: 400px; 
+            margin: 0 auto;
+        }
+        
+        .selection-group button { 
+             margin: 0; 
+             background-color: #008CBA; 
+             color: white; 
+             padding: 8px 12px;
+             border-radius: 4px; 
+        }
+        
+        .selected-config { border: 4px solid #2ecc71 !important; background-color: #e6f7ff !important; color: #333 !important; box-shadow: 0 0 8px rgba(46, 204, 113, 0.5); }
+
+
+        /* --- 로고 스타일 (70% 축소 유지) --- */
+        .signature-container {
+            position: fixed; 
+            bottom: 7px;    
+            right: 7px;     
+            z-index: 100;    
+            display: flex; 
+            align-items: center; 
+            color: #DDD; 
+            font-size: 11.2px; 
+            font-weight: bold;
+            text-shadow: 0 0 3.5px rgba(0, 0, 0, 0.5); 
+        }
+
+        .logo-container {
+            background-color: #000; 
+            border: 0.7px solid #1a1a1a; 
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 3.5px; 
+            margin-left: 3.5px; 
+            box-shadow: 0 0 7px rgba(0, 0, 0, 0.7); 
+        }
+
+        .logo-text {
+            font-size: 28px; 
+            font-weight: bold;
+            color: #FFD700; 
+            margin: 0; 
+            line-height: 1; 
+            text-shadow: 
+                0 0 4.9px #FF00FF, 
+                0 0 10.5px #FFD700; 
+        }
+
+        .initial {
+            letter-spacing: 8.4px; 
+            display: inline-block; 
+            margin-right: -9.1px; 
+        }
+
+        .dot {
+            margin: 0;
+            padding: 0;
+            display: inline-block; 
+            position: relative;
+            top: -3.5px; 
+            font-size: 24.5px; 
+            line-height: 1;
+        }
+
+        .sub-text {
+            font-size: 5.6px; 
+            color: #a8a8a8; 
+            letter-spacing: 0.7px; 
+            margin-top: 1.4px; 
+            margin-bottom: 0;
+            line-height: 1;
+        }
+        /* --- 로고 스타일 끝 --- */
+
+    </style>
+</head>
+<body>
+    
+    <h1>2인용 장기</h1>
+    <div id="status"></div>
+    
+    <div id="selection-screen">
+        <h2>마(馬)와 상(象)의 초기 위치를 선택하세요</h2>
+        
+        <div class="selection-group">
+            <p>초(楚) 마/상 배치:</p>
+            <div class="config-buttons">
+                <button id="cho_he_he_btn" onclick="selectChoConfig('HE_HE')">마상마상 (HE-HE)</button>
+                <button id="cho_eh_eh_btn" onclick="selectChoConfig('EH_EH')">상마상마 (EH-EH)</button>
+                <button id="cho_he_eh_btn" onclick="selectChoConfig('HE_EH')">마상상마 (HE-EH)</button>
+                <button id="cho_eh_he_btn" onclick="selectChoConfig('EH_HE')">상마마상 (EH-HE)</button>
+            </div>
+        </div>
+
+        <div class="selection-group">
+            <p>한(漢) 마/상 배치:</p>
+            <div class="config-buttons">
+                <button id="han_he_he_btn" onclick="selectHanConfig('HE_HE')">마상마상 (HE-HE)</button>
+                <button id="han_eh_eh_btn" onclick="selectHanConfig('EH_EH')">상마상마 (EH-EH)</button>
+                <button id="han_he_eh_btn" onclick="selectHanConfig('HE_EH')">마상상마 (HE-EH)</button>
+                <button id="han_eh_he_btn" onclick="selectHanConfig('EH_HE')">상마마상 (EH-HE)</button>
+            </div>
+        </div>
+        
+        <div class="selection-group">
+            <p>한(漢) 글자 방향:</p>
+            <button id="han_font_normal" onclick="selectHanFontStyle('normal')" class="action-button">정방향</button>
+            <button id="han_font_rotated" onclick="selectHanFontStyle('rotated')" class="selected-config action-button">뒤집기 (전통)</button>
+        </div>
+        
+        <button id="startButton" class="action-button" onclick="startGame()" disabled style="background-color: #4CAF50; margin-top: 15px;">대국 시작</button>
+    </div>
+
+    <div id="board-container">
+        <div id="palace-container">
+            <div id="palace-han" class="palace"><div class="palace-line-overlay"></div></div> 
+            <div id="palace-cho" class="palace"><div class="palace-line-overlay"></div></div>
+        </div>
+        <div id="board"></div>
+    </div>
+    
+    <div id="game-controls" style="margin-top: 20px; display: none;">
+        <button id="undoButton" class="action-button" onclick="undoMove()" disabled>물리기 (Undo)</button>
+        <button class="action-button" onclick="resetGame()">새 대국</button>
+    </div>
+
+    <div class="signature-container">
+        by
+        <div class="logo-container">
+            <div class="logo-text">
+                <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+            </div>
+            <div class="sub-text">Desiring Angel Devil</div>
+        </div>
+    </div>
+    <script>
+        const ROWS = 10; 
+        const COLS = 9;  
+        const boardContainer = document.getElementById('board-container');
+        const statusElement = document.getElementById('status');
+        const undoButton = document.getElementById('undoButton');
+        const selectionScreen = document.getElementById('selection-screen');
+        const startButton = document.getElementById('startButton');
+        const gameControls = document.getElementById('game-controls');
+        
+        let boardState = []; 
+        let currentPlayer = 'cho'; 
+        let selectedPiece = null; 
+        let history = []; 
+        
+        let choConfig = null; 
+        let hanConfig = null; 
+        let hanFontStyle = 'rotated'; 
+
+        const PIECES = {
+            'K_cho': '楚', 'K_han': '漢', 
+            'S': '士', 'C': '車', 'H': '馬', 'E': '象', 'P': '包', 
+            'Z_cho': '卒', 
+            'Z_han': '兵' 
+        };
+        
+        // 장기 점을 찍을 위치: [[R, C], ...] 
+        const DOT_SPOTS = [
+            // 졸/병 (Z)
+            [3, 0], [3, 2], [3, 4], [3, 6], [3, 8], // 한(漢) 병
+            [6, 0], [6, 2], [6, 4], [6, 6], [6, 8], // 초(楚) 졸
+            // 포 (P)
+            [2, 1], [2, 7], // 한(漢) 포
+            [7, 1], [7, 7]  // 초(楚) 포
+        ];
+
+        // --- 마/상 및 글자 방향 선택 로직 ---
+        function selectConfig(team, config) {
+            const teamPrefix = team === 'cho' ? 'cho' : 'han';
+            if (team === 'cho') {
+                choConfig = config;
+            } else {
+                hanConfig = config;
+            }
+            updateStartButton();
+
+            document.querySelectorAll(`#selection-screen .config-buttons button`).forEach(btn => {
+                if (btn.id.startsWith(teamPrefix)) {
+                    btn.classList.remove('selected-config');
+                }
+            });
+            document.getElementById(`${teamPrefix}_${config.replace('_', '_').toLowerCase()}_btn`).classList.add('selected-config');
+        }
+
+        function selectChoConfig(config) { selectConfig('cho', config); }
+        function selectHanConfig(config) { selectConfig('han', config); }
+
+        function selectHanFontStyle(style) {
+            hanFontStyle = style;
+            document.getElementById('han_font_normal').classList.toggle('selected-config', style === 'normal');
+            document.getElementById('han_font_rotated').classList.toggle('selected-config', style === 'rotated');
+        }
+
+        function updateStartButton() {
+            if (choConfig && hanConfig) {
+                startButton.disabled = false;
+                startButton.textContent = `대국 시작 (초: ${choConfig} vs 한: ${hanConfig})`;
+            } else {
+                startButton.disabled = true;
+                startButton.textContent = '마/상 위치를 모두 선택하세요';
+            }
+        }
+
+        function getInitialBoard() {
+            let board = Array(ROWS).fill(0).map(() => Array(COLS).fill('.'));
+            
+            const hanPieces = ['C_han', '.', '.', 'S_han', '.', 'S_han', '.', '.', 'C_han'];
+            const choPieces = ['C_cho', '.', '.', 'S_cho', '.', 'S_cho', '.', '.', 'C_cho'];
+
+            // 마/상 배치 로직
+            const [hanLeft, hanRight] = hanConfig.split('_'); 
+            hanPieces[1] = hanLeft === 'HE' ? 'H_han' : 'E_han';
+            hanPieces[2] = hanLeft === 'HE' ? 'E_han' : 'H_han';
+            hanPieces[6] = hanRight === 'HE' ? 'H_han' : 'E_han';
+            hanPieces[7] = hanRight === 'HE' ? 'E_han' : 'H_han';
+            board[0] = hanPieces;
+
+            const [choLeft, choRight] = choConfig.split('_'); 
+            choPieces[1] = choLeft === 'HE' ? 'H_cho' : 'E_cho';
+            choPieces[2] = choLeft === 'HE' ? 'E_cho' : 'H_cho';
+            choPieces[6] = choRight === 'HE' ? 'H_cho' : 'E_cho';
+            choPieces[7] = choRight === 'HE' ? 'E_cho' : 'H_cho';
+            board[9] = choPieces;
+
+            // 나머지 고정 기물
+            board[1][4] = 'K_han'; 
+            board[8][4] = 'K_cho'; 
+            
+            board[2][1] = 'P_han'; board[2][7] = 'P_han';
+            board[7][1] = 'P_cho'; board[7][7] = 'P_cho';
+
+            board[3] = ['Z_han', '.', 'Z_han', '.', 'Z_han', '.', 'Z_han', '.', 'Z_han']; 
+            board[6] = ['Z_cho', '.', 'Z_cho', '.', 'Z_cho', '.', 'Z_cho', '.', 'Z_cho']; 
+
+            return board;
+        }
+
+        // --- 초기화 및 구조 생성 ---
+        function initBoardStructure() {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+            
+            boardElement.style.gridTemplateColumns = `repeat(${COLS - 1}, var(--cell-size))`;
+            boardElement.style.gridTemplateRows = `repeat(${ROWS - 1}, var(--cell-size))`;
+
+            for (let r = 0; r < ROWS - 1; r++) {
+                for (let c = 0; c < COLS - 1; c++) {
+                    const line = document.createElement('div');
+                    line.classList.add('line');
+                    boardElement.appendChild(line);
+                }
+            }
+            document.querySelectorAll('.piece-spot').forEach(spot => spot.remove());
+            
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    createPieceSpot(r, c);
+                }
+            }
+        }
+        
+        function createPieceSpot(r, c) {
+            const spot = document.createElement('div');
+            spot.classList.add('piece-spot');
+            spot.dataset.row = r;
+            spot.dataset.col = c;
+            
+            spot.style.setProperty('--r-val', r);
+            spot.style.setProperty('--c-val', c); 
+            
+            // 장기 점 클래스 추가
+            if (DOT_SPOTS.some(coord => coord[0] === r && coord[1] === c)) {
+                 spot.classList.add('janggi-dot');
+            }
+
+            spot.addEventListener('click', handleMove);
+            boardContainer.appendChild(spot);
+        }
+
+        function startGame() {
+            if (!choConfig || !hanConfig) return;
+            
+            selectionScreen.classList.remove('active');
+            boardContainer.classList.add('active');
+            gameControls.style.display = 'block';
+
+            boardState = getInitialBoard();
+            currentPlayer = 'cho';
+            selectedPiece = null;
+            history = []; 
+            undoButton.disabled = true;
+            
+            redrawBoard();
+            statusElement.textContent = '초(楚) 차례입니다.';
+        }
+
+        function resetGame() {
+            boardContainer.classList.remove('active');
+            gameControls.style.display = 'none';
+            selectionScreen.classList.add('active');
+            
+            choConfig = null;
+            hanConfig = null;
+            hanFontStyle = 'rotated'; 
+            startButton.disabled = true;
+            startButton.textContent = '마/상 위치를 모두 선택하세요';
+            statusElement.textContent = '마/상 위치와 글자 방향을 선택하세요.';
+            
+            document.querySelectorAll('#selection-screen button').forEach(btn => btn.classList.remove('selected-config'));
+            document.getElementById('han_font_rotated').classList.add('selected-config');
+        }
+        
+        // --- 렌더링 및 상태 관리 ---
+        function redrawBoard() {
+            document.querySelectorAll('.movable-target-marker').forEach(el => el.remove());
+
+            document.querySelectorAll('.piece-spot').forEach(spot => {
+                const r = parseInt(spot.dataset.row);
+                const c = parseInt(spot.dataset.col);
+                const pieceCode = boardState[r][c];
+                
+                const existingPiece = spot.querySelector('.piece');
+                if (existingPiece) spot.removeChild(existingPiece);
+                spot.classList.remove('selected');
+
+                if (pieceCode !== '.') {
+                    const [type, team] = pieceCode.split('_');
+                    const piece = document.createElement('div');
+                    piece.classList.add('piece', team);
+                    
+                    const pieceType = type.charAt(0);
+                    piece.dataset.type = pieceType; 
+
+                    let pieceText;
+                    if (type === 'K' || type === 'Z') {
+                        pieceText = PIECES[pieceCode]; 
+                    } 
+                    else {
+                        pieceText = PIECES[pieceType]; 
+                    }
+                    
+                    piece.textContent = pieceText;
+                    piece.dataset.content = pieceText; 
+                    
+                    if (team === 'han') {
+                        piece.classList.add('han-piece-style'); 
+                        if (hanFontStyle === 'rotated') {
+                            piece.classList.add('rotated'); 
+                        }
+                    } else {
+                        piece.classList.add('cho-piece-style'); 
+                    }
+                    
+                    spot.appendChild(piece);
+                }
+            });
+            
+            if (selectedPiece) {
+                const spot = document.querySelector(`.piece-spot[data-row="${selectedPiece.r}"][data-col="${selectedPiece.c}"]`);
+                if (spot) spot.classList.add('selected');
+                showMovableSpots(selectedPiece.r, selectedPiece.c);
+            }
+        }
+
+        function saveStateToHistory() {
+            const state = {
+                boardState: boardState.map(row => [...row]), 
+                currentPlayer: currentPlayer,
+                selectedPiece: selectedPiece ? {r: selectedPiece.r, c: selectedPiece.c, code: selectedPiece.code} : null,
+            };
+            history.push(state);
+            undoButton.disabled = false;
+        }
+
+        function undoMove() {
+            if (history.length === 0) {
+                undoButton.disabled = true;
+                return;
+            }
+
+            const prevState = history.pop();
+            
+            boardState = prevState.boardState.map(row => [...row]);
+            currentPlayer = prevState.currentPlayer;
+            selectedPiece = prevState.selectedPiece;
+            
+            redrawBoard();
+            statusElement.textContent = `${currentPlayer === 'cho' ? '초(楚)' : '한(漢)'} 차례입니다. (물리기 완료)`;
+            undoButton.disabled = history.length === 0;
+        }
+
+        // --- 이벤트 핸들러 및 게임 로직 ---
+        function handleMove(event) {
+            const r = parseInt(event.currentTarget.dataset.row);
+            const c = parseInt(event.currentTarget.dataset.col);
+            const pieceCode = boardState[r][c];
+
+            if (!selectedPiece) {
+                if (pieceCode !== '.' && pieceCode.includes(currentPlayer)) {
+                    selectedPiece = { r, c, code: pieceCode };
+                    redrawBoard();
+                }
+                return;
+            }
+
+            if (r === selectedPiece.r && c === selectedPiece.c) {
+                selectedPiece = null;
+                redrawBoard();
+                return;
+            }
+
+            const movableSpots = getMovableMoves(selectedPiece.r, selectedPiece.c, selectedPiece.code);
+            const targetCoord = `${r},${c}`;
+
+            if (movableSpots.some(coord => coord === targetCoord)) {
+                saveStateToHistory(); 
+                movePiece(selectedPiece.r, selectedPiece.c, r, c, selectedPiece.code);
+            } else if (pieceCode !== '.' && pieceCode.includes(currentPlayer)) {
+                selectedPiece = { r, c, code: pieceCode };
+                redrawBoard();
+            } else {
+                selectedPiece = null;
+                redrawBoard();
+            }
+        }
+        
+        function movePiece(fromR, fromC, toR, toC, pieceCode) {
+            const capturedPiece = boardState[toR][toC];
+
+            boardState[toR][toC] = pieceCode;
+            boardState[fromR][fromC] = '.';
+            
+            if (capturedPiece !== '.' && capturedPiece.includes('K')) {
+                const winner = currentPlayer === 'cho' ? '초(楚)' : '한(漢)';
+                statusElement.textContent = `${winner} 승리! 대국이 종료되었습니다.`;
+                alert(`${winner} 승리! 상대 궁을 잡았습니다.`);
+            }
+
+            currentPlayer = currentPlayer === 'cho' ? 'han' : 'cho';
+            selectedPiece = null;
+            
+            statusElement.textContent = `${currentPlayer === 'cho' ? '초(楚)' : '한(漢)'} 차례입니다.`;
+            redrawBoard();
+        }
+
+        // --- 기물 이동 규칙 ---
+        
+        function isValid(r, c) { return r >= 0 && r < ROWS && c >= 0 && c < COLS; }
+        function isValidMoveTarget(r, c, team, isCannonTarget = false) {
+            if (!isValid(r, c)) return false;
+            const targetPiece = boardState[r][c];
+            if (targetPiece === '.') return true; 
+            if (isCannonTarget && targetPiece.includes('P')) return false;
+            if (targetPiece.includes(team)) return false; 
+            return true;
+        }
+        function isInPalace(r, c, team) {
+            const minR = team === 'han' ? 0 : 7; 
+            const maxR = team === 'han' ? 2 : 9;
+            const minC = 3;
+            const maxC = 5;
+            return r >= minR && r <= maxR && c >= minC && c <= maxC;
+        }
+        
+        function getMovableMoves(r, c, pieceCode) {
+            const [type, team] = pieceCode.split('_');
+            const moves = [];
+
+            switch (type.charAt(0)) {
+                case 'K': case 'S': 
+                    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+                        const nr = r + dr, nc = c + dc;
+                        if (isValidMoveTarget(nr, nc, team) && isInPalace(nr, nc, team)) moves.push(`${nr},${nc}`);
+                    }
+                    break;
+                case 'C': 
+                    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                        let nr = r + dr, nc = c + dc;
+                        while (isValid(nr, nc)) {
+                            if (boardState[nr][nc] === '.') { moves.push(`${nr},${nc}`); } 
+                            else if (!boardState[nr][nc].includes(team)) { moves.push(`${nr},${nc}`); break; } 
+                            else { break; } 
+                            nr += dr; nc += dc;
+                        }
+                    }
+                    break;
+                case 'P': 
+                    const isCannonJumpValid = (startR, startC, endR, endC, team) => {
+                        const dr = Math.sign(endR - startR), dc = Math.sign(endC - startC);
+                        let jumpCount = 0;
+                        let nr = startR + dr, nc = startC + dc;
+                        if (dr !== 0 && dc !== 0) return false; 
+                        while(nr !== endR || nc !== endC) {
+                            if (!isValid(nr, nc)) return false; 
+                            if (boardState[nr][nc] !== '.') {
+                                if (boardState[nr][nc].includes('P')) return false; 
+                                jumpCount++;
+                            }
+                            nr += dr; nc += dc;
+                        }
+                        return jumpCount === 1 && isValidMoveTarget(endR, endC, team, true); 
+                    }
+                    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                        let nr = r + dr, nc = c + dc;
+                        while (isValid(nr, nc)) {
+                            if (isCannonJumpValid(r, c, nr, nc, team)) moves.push(`${nr},${nc}`);
+                            nr += dr; nc += dc;
+                        }
+                    }
+                    break;
+                case 'H': 
+                    const horseMoves = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+                    const blockCheck = [[-1, 0], [-1, 0], [0, -1], [0, 1], [0, -1], [0, 1], [1, 0], [1, 0]]; 
+                    for (let i = 0; i < 8; i++) {
+                        const [dr, dc] = horseMoves[i];
+                        const [blockR, blockC] = blockCheck[i];
+                        const nr = r + dr, nc = c + dc;
+                        const br = r + blockR, bc = c + blockC; 
+                        if (isValid(br, bc) && boardState[br][bc] === '.') {
+                            if (isValidMoveTarget(nr, nc, team)) moves.push(`${nr},${nc}`);
+                        }
+                    }
+                    break;
+                case 'E': 
+                    const movesE = [
+                        [-1, 0, -2, -1, -3, -2], [-1, 0, -2, 1, -3, 2], [1, 0, 2, -1, 3, -2], [1, 0, 2, 1, 3, 2], 
+                        [0, -1, -1, -2, -2, -3], [0, -1, 1, -2, 2, -3], [0, 1, -1, 2, -2, 3], [0, 1, 1, 2, 2, 3] 
+                    ];
+                    for (const move of movesE) {
+                        const [dr1, dc1, dr2, dc2, dr3, dc3] = move;
+                        const r1 = r + dr1, c1 = c + dc1; 
+                        const r2 = r + dr2, c2 = c + dc2; 
+                        const r3 = r + dr3, c3 = c + dc3; 
+                        if (isValid(r1, c1) && boardState[r1][c1] === '.') {
+                            if (isValid(r2, c2) && boardState[r2][c2] === '.') {
+                                if (isValidMoveTarget(r3, c3, team)) moves.push(`${r3},${c3}`);
+                            }
+                        }
+                    }
+                    break;
+                case 'Z': 
+                    const forwardDir = team === 'cho' ? -1 : 1; 
+                    for (const [dr, dc] of [[forwardDir, 0], [0, -1], [0, 1]]) {
+                        const nr = r + dr, nc = c + dc;
+                        if (isValidMoveTarget(nr, nc, team)) moves.push(`${nr},${nc}`);
+                    }
+                    if (isInPalace(r, c, team)) {
+                       for (const [dr, dc] of [[forwardDir, -1], [forwardDir, 1]]) {
+                            const nr = r + dr, nc = c + dc;
+                            if (isValidMoveTarget(nr, nc, team) && isInPalace(nr, nc, team)) moves.push(`${nr},${nc}`);
+                       }
+                    }
+                    break;
+            }
+
+            return moves;
+        }
+
+        function showMovableSpots(r, c) {
+            const pieceCode = boardState[r][c];
+            const movableSpots = getMovableMoves(r, c, pieceCode);
+
+            movableSpots.forEach(coordStr => {
+                const [tr, tc] = coordStr.split(',').map(Number);
+                const spot = document.querySelector(`.piece-spot[data-row="${tr}"][data-col="${tc}"]`);
+                if (spot) {
+                    const targetMarker = document.createElement('div');
+                    targetMarker.classList.add('movable-target-marker');
+                    spot.appendChild(targetMarker);
+                }
+            });
+        }
+        
+        // --- 초기 실행 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initBoardStructure(); 
+            resetGame(); 
+        });
+    </script>
+</body>
+</html>

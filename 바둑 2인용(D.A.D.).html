@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>2인용 바둑 by(D.A.D.)</title>
+    <style>
+        :root {
+            --default-board-size: 9; 
+            --cell-size: 40px; 
+            --padding: 25px;
+            --star-offset: 0.5px; /* ⭐ JS에서 동적으로 설정될 기본 보정값 */
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        
+        /* ... (기존 h1, #status, #mode-selection, .selection-box, .score-container CSS 생략) ... */
+        h1 { color: #333; margin-bottom: 15px; font-size: 1.5em; }
+        #status { font-size: 1.1em; margin-bottom: 10px; font-weight: bold; height: 25px; }
+        
+        #mode-selection {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); display: flex; justify-content: center;
+            align-items: center; z-index: 1000;
+        }
+        .selection-box { 
+            background: white; 
+            padding: 25px; 
+            border-radius: 8px; 
+            text-align: center; 
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); 
+            max-width: 90%;
+        }
+        .selection-box h2 { margin-bottom: 15px; font-size: 1.2em; color: #333; }
+        .selection-box h3 { margin-top: 20px; margin-bottom: 10px; font-size: 1em; color: #555; }
+        .selection-box button { 
+            padding: 8px 15px; 
+            margin: 5px; 
+            font-size: 0.9em; 
+            cursor: pointer; 
+            border: none; 
+            border-radius: 4px; 
+            background-color: #008CBA; 
+            color: white;
+            transition: background-color 0.3s;
+        }
+        
+        .score-container {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 10px;
+            font-size: 1em;
+            font-weight: bold;
+        }
+        .score-item { padding: 4px 8px; border-radius: 4px; }
+        #score-black { background-color: black; color: white; }
+        #score-white { background-color: white; color: black; border: 1px solid #ccc; }
+        
+        #board-container { 
+            position: relative; 
+            background-color: #e5b95f; 
+            border: 4px solid #6d4c41; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); 
+            padding: var(--padding); 
+            max-width: 95vw;
+            box-sizing: content-box;
+        }
+        
+        #board { 
+            display: grid; 
+            border: 1px solid #6d4c41; 
+        }
+        
+        .line { 
+            border-right: 1px solid #6d4c41; 
+            border-bottom: 1px solid #6d4c41; 
+            position: relative; 
+            width: var(--cell-size);
+            height: var(--cell-size);
+        }
+        
+        .stone-spot { 
+            position: absolute; 
+            width: var(--cell-size); 
+            height: var(--cell-size); 
+            cursor: pointer; 
+            z-index: 10; 
+            transform: translate(-50%, -50%); 
+        }
+        
+        .stone { 
+            width: calc(var(--cell-size) * 0.9); 
+            height: calc(var(--cell-size) * 0.9); 
+            border-radius: 50%; 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            z-index: 20; 
+            pointer-events: none; 
+            transition: transform 0.1s;
+        }
+        .black { background-color: black; }
+        .white { background-color: white; border: 1px solid #ccc; }
+
+        /* 사석 표시 스타일 */
+        .dead .stone { opacity: 0.4; border: 2px solid red; } 
+
+        /* ... (기존 .territory-marker, .territory-unknown, .virtual-stone CSS 생략) ... */
+        .territory-marker {
+            position: absolute;
+            width: 80%; 
+            height: 80%;
+            top: 10%;
+            left: 10%;
+            border-radius: 50%; 
+            opacity: 0.4; 
+            pointer-events: none; 
+            z-index: 15; 
+        }
+        .territory-black { background-color: black; }
+        .territory-white { background-color: white; }
+        
+        .territory-unknown {
+            background-color: transparent; 
+            opacity: 1; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: red; 
+        }
+        .territory-unknown::after {
+            content: '?';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* 가상 돌 표시 스타일 (경계석 역할) */
+        .virtual-stone {
+            width: calc(var(--cell-size) * 0.9); 
+            height: calc(var(--cell-size) * 0.9); 
+            border-radius: 50%; 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            z-index: 20; 
+            pointer-events: none; 
+            opacity: 0.8; 
+            box-sizing: border-box; 
+            border: 2px solid rgba(255, 255, 255, 0.5); 
+        }
+        .virtual-black-stone { 
+            background-color: black; 
+        }
+        .virtual-white-stone { 
+            background-color: white; 
+            border: 1px solid #333;
+        }
+        
+        /* 좌표 라벨 스타일 */
+        .coordinate-label { 
+            position: absolute; 
+            font-size: 0.8em; 
+            color: #333; 
+            z-index: 5; 
+            text-align: center; 
+            font-weight: bold;
+            background-color: transparent; 
+            pointer-events: none;
+        }
+        
+        .col-label {
+            top: 5px; 
+            transform: translateX(-50%);
+            width: var(--cell-size);
+            text-align: center;
+            line-height: calc(var(--padding) - 5px); 
+        }
+        .row-label {
+            left: 5px; 
+            transform: translateY(-50%);
+            width: calc(var(--padding) - 5px);
+            text-align: right;
+        }
+        
+        /* 화점(Star Point) 스타일 */
+        .star-point {
+            position: absolute; 
+            /* 돌 크기의 약 1/5 정도 크기로 설정 */
+            width: calc(var(--cell-size) * 0.2); 
+            height: calc(var(--cell-size) * 0.2); 
+            border-radius: 50%; 
+            background-color: black; 
+            top: 50%;
+            left: 50%;
+            /* ⭐ 수정: CSS 변수 --star-offset을 사용하여 보정값을 동적으로 적용 */
+            transform: translate(calc(-50% + var(--star-offset)), calc(-50% + var(--star-offset))); 
+            z-index: 10; 
+            pointer-events: none;
+        }
+
+        /* ... (기존 #button-container, .action-button, #choice-modal, 로고 스타일 CSS 생략) ... */
+        #button-container {
+            display: flex;
+            flex-wrap: wrap; 
+            justify-content: center;
+            gap: 8px; 
+            margin-top: 15px;
+        }
+
+        .action-button {
+            padding: 8px 12px; 
+            font-size: 0.9em; 
+            cursor: pointer; 
+            border: none; 
+            border-radius: 4px; 
+            transition: background-color 0.3s;
+            white-space: nowrap; 
+        }
+        #undoButton { background-color: #f44336; color: white; }
+        #undoButton:hover:not(:disabled) { background-color: #da190b; }
+        #undoButton:disabled { background-color: #cccccc; cursor: not-allowed; }
+        
+        #passButton { background-color: #f39c12; color: white; }
+        
+        #scoreButton { background-color: #3498db; color: white; }
+        #finalizeButton { background-color: #4CAF50; color: white; display: none; }
+        
+        #resetButton { background-color: #4CAF50; color: white; }
+
+        /* 팝업 스타일 */
+        #choice-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6); display: none; justify-content: center;
+            align-items: center; z-index: 2000;
+        }
+        .modal-content {
+            background: white; padding: 20px; border-radius: 6px; text-align: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+        }
+        .modal-content p { font-size: 1em; margin-bottom: 10px; }
+        .modal-content button {
+            padding: 8px 15px; margin: 8px; font-size: 1em; cursor: pointer;
+        }
+        #confirmBlack { background-color: black; color: white; }
+        #confirmWhite { background-color: white; color: black; border: 1px solid #ccc; }
+
+
+        /* 로고 스타일 시작 (최종 수정된 부분) */
+        .logo-footer-container {
+            position: fixed; 
+            bottom: 10px; 
+            right: 10px; 
+            z-index: 100; 
+            pointer-events: none; 
+            font-family: Georgia, 'Times New Roman', Times, serif; 
+        }
+
+        .signature-container-footer {
+            display: flex; 
+            align-items: center; 
+            color: #DDD; 
+            font-size: 16px; 
+            font-weight: bold;
+            pointer-events: auto; 
+        }
+
+        .logo-container-footer {
+            background-color: #000; 
+            border: 1px solid #1a1a1a; 
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 2px; 
+            margin-left: 3px; 
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.7); 
+            width: 90px; 
+            box-sizing: border-box; 
+        }
+
+        .logo-text-footer {
+            font-size: 24px; 
+            font-weight: bold;
+            color: #FFD700; 
+            margin: 0; 
+            line-height: 1; 
+            text-shadow: 
+                0 0 5px #FF00FF, 
+                0 0 10px #FFD700; 
+        }
+
+        .initial-footer {
+            letter-spacing: 7px; 
+            display: inline-block; 
+            margin-right: -7px; 
+        }
+
+        .dot-footer {
+            margin: 0;
+            padding: 0;
+            display: inline-block; 
+            position: relative;
+            top: -3px; 
+            font-size: 20px; 
+            line-height: 1;
+        }
+
+        .sub-text-footer {
+            font-size: 7px; 
+            color: #a8a8a8; 
+            letter-spacing: 0.5px;
+            white-space: nowrap; 
+            overflow: hidden;
+            text-overflow: ellipsis; 
+            margin-top: 1px; 
+            margin-bottom: 0;
+            line-height: 1;
+        }
+        /* 로고 스타일 끝 */
+
+    </style>
+</head>
+<body>
+    
+    <div id="mode-selection">
+        <div class="selection-box">
+            <h2>바둑판 크기를 선택하세요</h2>
+            <button onclick="selectBoardSize(9)">9x9</button>
+            <button onclick="selectBoardSize(13)">13x13</button>
+            <button onclick="selectBoardSize(19)">19x19 (정식)</button>
+            
+            <h3 id="komi-selection-title" style="display:none;">백돌 덤(Komi)을 선택하세요</h3>
+            <div id="komi-buttons" style="display:none;">
+                <button onclick="startGame(0)">덤 없음 (0점)</button>
+                <button onclick="startGame(0.5)">일본식 (0.5점)</button>
+                <button onclick="startGame(6.5)">한국식 (6.5점)</button>
+            </div>
+        </div>
+    </div>
+    
+    <h1>2인용 바둑</h1>
+    <div id="status"></div>
+    
+    <div class="score-container">
+        <div id="score-black" class="score-item">흑돌 (따낸 돌: 0)</div>
+        <div id="score-white" class="score-item">백돌 (따낸 돌: 0, 덤: N.N)</div>
+    </div>
+
+    <div id="board-container">
+        </div>
+    
+    <div id="button-container">
+        <button id="undoButton" class="action-button" onclick="undoMove()" disabled>무르기</button>
+        <button id="passButton" class="action-button" onclick="passMove()">PASS</button>
+        <button id="scoreButton" class="action-button" onclick="prepareForScoring()">집 확정</button>
+        <button id="finalizeButton" class="action-button" onclick="calculateScore()">정산 완료</button> 
+        <button id="resetButton" class="action-button" onclick="resetGame()">새 게임</button>
+    </div>
+
+    <div id="choice-modal">
+        <div class="modal-content">
+            <p>이곳에 놓을 가상 돌의 색깔을 선택하세요.</p>
+            <button id="confirmBlack" onclick="finalizeVirtualMove(1)">⚫ 흑돌 경계석</button>
+            <button id="confirmWhite" onclick="finalizeVirtualMove(2)">⚪ 백돌 경계석</button>
+        </div>
+    </div>
+
+    <div class="logo-footer-container">
+        <div class="signature-container-footer">
+            by
+            <div class="logo-container-footer">
+                <div class="logo-text-footer">
+                    <span class="initial-footer">D</span><span class="dot-footer">.</span><span class="initial-footer">A</span><span class="dot-footer">.</span><span class="initial-footer" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot-footer">.</span>
+                </div>
+                <div class="sub-text-footer">Desiring Angel Devil</div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const boardContainer = document.getElementById('board-container');
+        const statusElement = document.getElementById('status');
+        const modeSelectionElement = document.getElementById('mode-selection');
+        const scoreBlackElement = document.getElementById('score-black');
+        const scoreWhiteElement = document.getElementById('score-white');
+        const undoButton = document.getElementById('undoButton'); 
+        const passButton = document.getElementById('passButton');
+        const scoreButton = document.getElementById('scoreButton');
+        const finalizeButton = document.getElementById('finalizeButton'); 
+        const choiceModal = document.getElementById('choice-modal'); 
+        
+        const komiSelectionTitle = document.getElementById('komi-selection-title');
+        const komiButtons = document.getElementById('komi-buttons');
+
+        let BOARD_SIZE = 9; 
+        let CELL_SIZE = 40; 
+        let boardState = []; 
+        let currentPlayer = 1; // 1: 흑, 2: 백
+        let isGameOver = false; 
+        let isScoringMode = false; 
+        let capturedStones = [0, 0]; 
+        let koPoint = null; 
+        let passCount = 0; 
+        let currentKomi = 6.5; // 기본 덤은 6.5점
+
+        let deadStones = []; 
+        let manualTerritory = {}; 
+        let virtualStones = {}; 
+
+        let pendingVirtualMove = null; 
+        let history = []; 
+
+        const DIRECTIONS = [
+            [-1, 0], [1, 0], [0, -1], [0, 1]
+        ];
+
+        function numToChar(num) { 
+            return String.fromCharCode(65 + num); 
+        }
+
+        function selectBoardSize(size) {
+            BOARD_SIZE = size;
+            
+            const boardSizeButtons = modeSelectionElement.querySelectorAll('.selection-box button:not([onclick^="startGame"])');
+            boardSizeButtons.forEach(btn => btn.style.display = 'none');
+            
+            komiSelectionTitle.style.display = 'block';
+            komiButtons.style.display = 'block';
+        }
+
+        function startGame(komi) { 
+            currentKomi = komi;
+            
+            const viewportWidth = window.innerWidth;
+            const maxBoardWidth = viewportWidth * 0.95; 
+            const availableWidth = maxBoardWidth - (2 * 25); 
+            CELL_SIZE = Math.floor(availableWidth / (BOARD_SIZE - 1));
+            CELL_SIZE = Math.min(CELL_SIZE, 40); 
+            
+            document.documentElement.style.setProperty('--cell-size', `${CELL_SIZE}px`);
+            
+            modeSelectionElement.style.display = 'none';
+            initBoard(); 
+        }
+
+        function resetGame() { 
+            removeTerritoryMarkers(); 
+            removeVirtualStones();
+            
+            // 초기 선택 화면 복원
+            const boardSizeButtons = modeSelectionElement.querySelectorAll('.selection-box button:not([onclick^="startGame"])');
+            boardSizeButtons.forEach(btn => btn.style.display = 'inline-block');
+            komiSelectionTitle.style.display = 'none';
+            komiButtons.style.display = 'none';
+            
+            modeSelectionElement.style.display = 'flex';
+        }
+
+        function initBoard() {
+            boardContainer.innerHTML = '';
+            boardState = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(0));
+            currentPlayer = 1;
+            isGameOver = false;
+            isScoringMode = false;
+            capturedStones = [0, 0];
+            koPoint = null;
+            passCount = 0;
+            deadStones = []; 
+            manualTerritory = {}; 
+            virtualStones = {};
+            history = []; 
+            pendingVirtualMove = null;
+            choiceModal.style.display = 'none';
+            
+            undoButton.disabled = true;
+            passButton.style.display = 'inline-block';
+            scoreButton.style.display = 'inline-block';
+            finalizeButton.style.display = 'none';
+
+            removeTerritoryMarkers(); 
+            removeVirtualStones();
+
+            statusElement.textContent = '흑돌 (선수) 차례입니다.';
+            updateScoreDisplay();
+
+            // ⭐ 화점 미세 보정 값 설정 (BOARD_SIZE에 따라 동적 설정)
+            let starOffset = '0.5px';
+            if (BOARD_SIZE === 13) {
+                // 13x13 요청 보정값: 0.7px (기존 0.5px + 요청 0.2px)
+                starOffset = '0.7px'; 
+            } else if (BOARD_SIZE === 19) {
+                // 19x19 요청 보정값: 1.0px (기존 0.5px + 요청 0.5px)
+                starOffset = '1.0px'; 
+            } else { // 9x9 (기본값)
+                starOffset = '0.5px';
+            }
+            document.documentElement.style.setProperty('--star-offset', starOffset);
+            
+            const board = document.createElement('div');
+            board.id = 'board';
+            
+            board.style.gridTemplateColumns = `repeat(${BOARD_SIZE - 1}, ${CELL_SIZE}px)`;
+            board.style.gridTemplateRows = `repeat(${BOARD_SIZE - 1}, ${CELL_SIZE}px)`;
+            
+            for (let r = 0; r < BOARD_SIZE - 1; r++) {
+                for (let c = 0; c < BOARD_SIZE - 1; c++) {
+                    const line = document.createElement('div');
+                    line.classList.add('line');
+                    board.appendChild(line);
+                }
+            }
+            boardContainer.appendChild(board);
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    createStoneSpot(r, c);
+                }
+            }
+            
+            createLabels();
+            createStarPoints(); 
+        }
+        
+        function createLabels() {
+            // ... (기존 createLabels 함수 내용) ...
+            const existingLabels = document.querySelectorAll('.coordinate-label');
+            existingLabels.forEach(label => label.remove());
+            
+            const labelContainer = document.createElement('div');
+            labelContainer.id = 'label-container';
+            labelContainer.style.position = 'absolute';
+            labelContainer.style.top = '0';
+            labelContainer.style.left = '0';
+            labelContainer.style.width = '100%';
+            labelContainer.style.height = '100%';
+            labelContainer.style.pointerEvents = 'none';
+            boardContainer.appendChild(labelContainer);
+
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                const colLabel = document.createElement('div');
+                colLabel.classList.add('coordinate-label', 'col-label');
+                colLabel.textContent = numToChar(c);
+                colLabel.style.left = `calc(var(--padding) + ${c * CELL_SIZE}px)`; 
+                labelContainer.appendChild(colLabel);
+            }
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                const rowLabel = document.createElement('div');
+                rowLabel.classList.add('coordinate-label', 'row-label');
+                rowLabel.textContent = r + 1; 
+                rowLabel.style.top = `calc(var(--padding) + ${r * CELL_SIZE}px)`;
+                labelContainer.appendChild(rowLabel);
+            }
+        }
+        
+        function createStarPoints() {
+            // ... (기존 createStarPoints 함수 내용) ...
+            const starPoints = [];
+            const isFormal = BOARD_SIZE === 19;
+            
+            if (BOARD_SIZE >= 9) {
+                // 19줄: 3, 13줄: 4, 9줄: 3 (0-indexed로 변환된 좌표)
+                const offset = isFormal ? 3 : (BOARD_SIZE === 13 ? 4 : 3);
+                
+                // 네 귀의 화점 (4-4 지점)
+                starPoints.push([offset - 1, offset - 1]);
+                starPoints.push([offset - 1, BOARD_SIZE - offset]);
+                starPoints.push([BOARD_SIZE - offset, offset - 1]);
+                starPoints.push([BOARD_SIZE - offset, BOARD_SIZE - offset]);
+
+                // 중앙 화점
+                const middle = Math.floor(BOARD_SIZE / 2);
+                starPoints.push([middle, middle]);
+                
+                // 네 변의 화점 (9줄은 5개, 13줄/19줄은 9개)
+                if (BOARD_SIZE > 9) {
+                    starPoints.push([middle, offset - 1]); // 좌변
+                    starPoints.push([middle, BOARD_SIZE - offset]); // 우변
+                    starPoints.push([offset - 1, middle]); // 상변
+                    starPoints.push([BOARD_SIZE - offset, middle]); // 하변
+                }
+            }
+
+            // 실제 바둑판에 표시
+            starPoints.forEach(([r, c]) => {
+                const spot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+                if (spot) {
+                    const star = document.createElement('div');
+                    star.classList.add('star-point');
+                    spot.appendChild(star);
+                }
+            });
+        }
+        
+        function createStoneSpot(r, c) {
+            // ... (기존 createStoneSpot 함수 내용) ...
+            const spot = document.createElement('div');
+            spot.classList.add('stone-spot');
+            spot.dataset.row = r;
+            spot.dataset.col = c;
+            
+            spot.style.top = `calc(var(--padding) + ${r * CELL_SIZE}px)`;
+            spot.style.left = `calc(var(--padding) + ${c * CELL_SIZE}px)`;
+            
+            spot.addEventListener('click', handleMove);
+            boardContainer.appendChild(spot);
+        }
+
+        // ... (이하 모든 JavaScript 함수 내용 유지) ...
+        function updateScoreDisplay() {
+            scoreBlackElement.textContent = `흑돌 (따낸 돌: ${capturedStones[0]})`;
+            scoreWhiteElement.textContent = `백돌 (따낸 돌: ${capturedStones[1]}, 덤: ${currentKomi.toFixed(1)}점)`;
+        }
+        
+        function getGroupInfo(r, c, board, player, visited = new Set()) {
+            const liberties = new Set();
+            const stones = new Set();
+            const queue = [[r, c]];
+            visited.add(`${r},${c}`);
+
+            while (queue.length > 0) {
+                const [currR, currC] = queue.shift();
+                stones.add(`${currR},${currC}`);
+
+                for (const [dr, dc] of DIRECTIONS) {
+                    const nr = currR + dr;
+                    const nc = currC + dc;
+
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+                        if (board[nr][nc] === 0) {
+                            liberties.add(`${nr},${nc}`);
+                        } else if (board[nr][nc] === player && !visited.has(`${nr},${nc}`)) {
+                            visited.add(`${nr},${nc}`);
+                            queue.push([nr, nc]);
+                        }
+                    }
+                }
+            }
+            return { liberties, stones };
+        }
+        
+        function saveStateToHistory(type) {
+            const state = {
+                boardState: boardState.map(row => [...row]), 
+                currentPlayer: currentPlayer,
+                capturedStones: [...capturedStones],
+                koPoint: koPoint ? {r: koPoint.r, c: koPoint.c} : null,
+                passCount: passCount,
+                deadStones: [...deadStones], 
+                manualTerritory: {...manualTerritory}, 
+                virtualStones: {...virtualStones}, 
+                currentKomi: currentKomi, 
+                type: type 
+            };
+            history.push(state);
+            undoButton.disabled = false;
+        }
+
+        function undoMove() {
+            if (history.length === 0 || isGameOver) {
+                undoButton.disabled = true;
+                return;
+            }
+
+            if (choiceModal.style.display === 'flex') {
+                choiceModal.style.display = 'none';
+                pendingVirtualMove = null;
+            }
+
+            removeTerritoryMarkers();
+            removeVirtualStones();
+            
+            const prevState = history.pop();
+            boardState = prevState.boardState.map(row => [...row]);
+            currentPlayer = prevState.currentPlayer;
+            capturedStones = [...prevState.capturedStones];
+            koPoint = prevState.koPoint;
+            passCount = prevState.passCount;
+            deadStones = [...prevState.deadStones];
+            manualTerritory = {...prevState.manualTerritory};
+            virtualStones = {...prevState.virtualStones}; 
+            currentKomi = prevState.currentKomi; 
+            
+            isScoringMode = prevState.type === 'score_state'; 
+            isGameOver = isScoringMode || passCount === 2;
+
+            passButton.style.display = isScoringMode ? 'none' : 'inline-block';
+            scoreButton.style.display = isScoringMode ? 'none' : 'inline-block';
+            finalizeButton.style.display = isScoringMode ? 'inline-block' : 'none';
+
+            redrawBoard();
+            if (isScoringMode) {
+                 statusElement.textContent = `⭐ 집 확정 모드 ⭐: 돌 클릭(사석), 빈 칸 클릭(경계석 배치).`;
+                 visualizeCurrentScoringState(); 
+            } else {
+                 statusElement.textContent = `${currentPlayer === 1 ? '흑돌' : '백돌'} 차례입니다. (무르기 완료)`;
+            }
+            updateScoreDisplay();
+            undoButton.disabled = history.length === 0;
+        }
+        
+        function redrawBoard() {
+            const allSpots = document.querySelectorAll('.stone-spot');
+            allSpots.forEach(spot => {
+                const existingStone = spot.querySelector('.stone');
+                if (existingStone) {
+                    spot.removeChild(existingStone);
+                }
+                spot.classList.remove('dead');
+
+                const r = parseInt(spot.dataset.row);
+                const c = parseInt(spot.dataset.col);
+                const player = boardState[r][c];
+
+                if (player !== 0) {
+                    const isDead = deadStones.includes(`${r},${c}`);
+                    placeStoneElement(r, c, player, spot, isDead);
+                }
+            });
+        }
+
+        function handleMove(event) {
+            if (isScoringMode) {
+                const r = parseInt(event.currentTarget.dataset.row);
+                const c = parseInt(event.currentTarget.dataset.col);
+                const coord = `${r},${c}`;
+                const stoneElement = event.currentTarget.querySelector('.stone');
+                
+                saveStateToHistory('score_state'); 
+
+                if (stoneElement) {
+                    handleDeadStoneMarking(event, coord);
+                } else {
+                    handleVirtualStonePlacement(event, coord);
+                }
+                
+                visualizeCurrentScoringState();
+                return;
+            }
+            
+            if (isGameOver) return;
+            
+            const r = parseInt(event.currentTarget.dataset.row);
+            const c = parseInt(event.currentTarget.dataset.col);
+            const opponent = 3 - currentPlayer;
+
+            if (boardState[r][c] !== 0) {
+                return;
+            }
+
+            if (koPoint && koPoint.r === r && koPoint.c === c) {
+                alert("코(패) 규칙: 방금 따낸 자리에 즉시 둘 수 없습니다.");
+                return;
+            }
+
+            saveStateToHistory('move'); 
+
+            boardState[r][c] = currentPlayer;
+            
+            let newKoPoint = null; 
+            const capturedThisTurn = [];
+
+            for (const [dr, dc] of DIRECTIONS) {
+                const nr = r + dr;
+                const nc = c + dc;
+                if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && boardState[nr][nc] === opponent) {
+                    const groupInfo = getGroupInfo(nr, nc, boardState, opponent);
+                    if (groupInfo.liberties.size === 0) {
+                        groupInfo.stones.forEach(coordStr => {
+                            const [stoneR, stoneC] = coordStr.split(',').map(Number);
+                            capturedThisTurn.push({r: stoneR, c: stoneC});
+                        });
+                    }
+                }
+            }
+
+            if (capturedThisTurn.length === 0) {
+                const myGroupInfo = getGroupInfo(r, c, boardState, currentPlayer);
+                if (myGroupInfo.liberties.size === 0) {
+                    history.pop(); 
+                    boardState[r][c] = 0; 
+                    alert("자살 금지: 돌을 놓는 순간 자신의 돌 그룹이 잡히는 수는 둘 수 없습니다.");
+                    undoButton.disabled = history.length === 0;
+                    return;
+                }
+            }
+
+            capturedThisTurn.forEach(({r: stoneR, c: stoneC}) => {
+                boardState[stoneR][stoneC] = 0; 
+                removeStoneElement(stoneR, stoneC);
+                capturedStones[currentPlayer - 1]++; 
+            });
+
+            if (capturedThisTurn.length === 1) {
+                const capturedStone = capturedThisTurn[0];
+                const currentGroupInfo = getGroupInfo(r, c, boardState, currentPlayer);
+                if (currentGroupInfo.liberties.size === 1) { 
+                    const libCoord = Array.from(currentGroupInfo.liberties)[0].split(',').map(Number);
+                    if (libCoord[0] === capturedStone.r && libCoord[1] === capturedStone.c) {
+                        newKoPoint = capturedStone;
+                    }
+                }
+            }
+            koPoint = newKoPoint; 
+
+            placeStoneElement(r, c, currentPlayer, event.currentTarget);
+
+            passCount = 0; 
+            currentPlayer = opponent;
+            statusElement.textContent = `${currentPlayer === 1 ? '흑돌' : '백돌'} 차례입니다.`;
+            updateScoreDisplay();
+        }
+
+        function placeStoneElement(r, c, player, targetSpot, isDead = false) {
+            let actualSpot = targetSpot;
+            if (!actualSpot) {
+                actualSpot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+            }
+            
+            if (actualSpot) {
+                const existingStone = actualSpot.querySelector('.stone');
+                if (existingStone) {
+                    actualSpot.removeChild(existingStone);
+                }
+                
+                const stone = document.createElement('div');
+                stone.classList.add('stone', player === 1 ? 'black' : 'white');
+                
+                if (isDead) {
+                    actualSpot.classList.add('dead');
+                } else {
+                    actualSpot.classList.remove('dead');
+                }
+                
+                actualSpot.appendChild(stone);
+            }
+        }
+
+        function removeStoneElement(r, c) {
+            const spot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+            if (spot) {
+                const stone = spot.querySelector('.stone');
+                if (stone) {
+                    spot.removeChild(stone);
+                }
+                spot.classList.remove('dead');
+            }
+        }
+
+        function passMove() {
+            if (isGameOver) return;
+            
+            saveStateToHistory('move'); 
+
+            passCount++;
+            statusElement.textContent = `${currentPlayer === 1 ? '흑돌' : '백돌'}이 PASS했습니다.`;
+            
+            if (passCount === 2) {
+                prepareForScoring(); 
+                return;
+            }
+
+            currentPlayer = 3 - currentPlayer;
+            statusElement.textContent += ` 이제 ${currentPlayer === 1 ? '흑돌' : '백돌'} 차례입니다.`;
+            koPoint = null; 
+        }
+
+        function prepareForScoring() {
+            saveStateToHistory('move'); 
+            
+            isGameOver = true;
+            isScoringMode = true;
+            
+            passButton.style.display = 'none';
+            scoreButton.style.display = 'none';
+            finalizeButton.style.display = 'inline-block';
+            undoButton.disabled = false; 
+            
+            statusElement.textContent = `⭐ 집 확정 모드 ⭐: 돌 클릭(사석), 빈 칸 클릭(경계석 배치). '정산 완료' 후 최종 점수를 확인하세요.`;
+            alert("게임을 종료하고 집 확정 모드에 진입합니다. 죽은 돌을 클릭하거나, 미확정 경계에 가상 돌(경계석)을 놓아 정리한 후, '정산 완료' 버튼을 눌러 점수를 계산하세요.");
+            
+            visualizeCurrentScoringState();
+        }
+
+        function handleDeadStoneMarking(event, coord) {
+            const spot = event.currentTarget;
+            const [r, c] = coord.split(',').map(Number);
+            
+            if (deadStones.includes(coord)) {
+                deadStones = deadStones.filter(c => c !== coord);
+                spot.classList.remove('dead');
+                placeStoneElement(r, c, boardState[r][c], spot, false); 
+            } else {
+                deadStones.push(coord);
+                spot.classList.add('dead');
+                placeStoneElement(r, c, boardState[r][c], spot, true); 
+            }
+            if (virtualStones[coord]) delete virtualStones[coord]; 
+        }
+        
+        function handleVirtualStonePlacement(event, startCoord) {
+            const [startR, startC] = startCoord.split(',').map(Number);
+            
+            if (boardState[startR][startC] !== 0) return; 
+            
+            const coord = `${startR},${startC}`;
+            
+            if (virtualStones[coord]) {
+                delete virtualStones[coord];
+                removeVirtualStonesAt(startR, startC);
+                return;
+            }
+
+            pendingVirtualMove = { r: startR, c: startC };
+            
+            choiceModal.style.display = 'flex';
+        }
+
+        function finalizeVirtualMove(player) {
+            if (!pendingVirtualMove) return;
+
+            const { r, c } = pendingVirtualMove;
+            const coord = `${r},${c}`;
+
+            virtualStones[coord] = player;
+            
+            choiceModal.style.display = 'none';
+            pendingVirtualMove = null; 
+            
+            visualizeCurrentScoringState(); 
+        }
+        
+        function visualizeCurrentScoringState() {
+            removeTerritoryMarkers();
+            removeVirtualStones(); 
+            
+            const scoringBoardState = boardState.map(row => [...row]);
+            deadStones.forEach(coordStr => {
+                const [r, c] = coordStr.split(',').map(Number);
+                scoringBoardState[r][c] = 0; 
+            });
+            
+            for (const coordStr in virtualStones) {
+                const [r, c] = coordStr.split(',').map(Number);
+                if (scoringBoardState[r][c] === 0) { 
+                     scoringBoardState[r][c] = virtualStones[coordStr];
+                     placeVirtualStoneElement(r, c, virtualStones[coordStr]); 
+                }
+            }
+            
+            const visited = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(false));
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (scoringBoardState[r][c] === 0 && !visited[r][c]) {
+                        const tempVisited = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(false));
+                        const result = exploreTerritory(r, c, tempVisited, scoringBoardState);
+                        
+                        result.visitedCoords.forEach(coordStr => {
+                            const [tr, tc] = coordStr.split(',').map(Number);
+                            
+                            if (scoringBoardState[tr][tc] === 0) { 
+                                if (result.isSurrounded) {
+                                    markTerritory(tr, tc, result.surrounder); 
+                                } else {
+                                    markTerritory(tr, tc, 0); 
+                                }
+                            }
+                        });
+                        
+                        result.visitedCoords.forEach(coordStr => {
+                            const [tr, tc] = coordStr.split(',').map(Number);
+                            visited[tr][tc] = true;
+                        });
+                    }
+                }
+            }
+            
+            redrawBoard();
+        }
+        
+        function calculateScore() {
+            if (!isScoringMode) return;
+            
+            const scoringBoardState = boardState.map(row => [...row]); 
+            
+            deadStones.forEach(coordStr => {
+                const [r, c] = coordStr.split(',').map(Number);
+                scoringBoardState[r][c] = 0; 
+            });
+            
+            for (const coordStr in virtualStones) {
+                const [r, c] = coordStr.split(',').map(Number);
+                if (scoringBoardState[r][c] === 0) {
+                     scoringBoardState[r][c] = virtualStones[coordStr];
+                }
+            }
+
+            let hasUnresolvedTerritory = false;
+            const visitedCheck = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(false));
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (scoringBoardState[r][c] === 0 && !visitedCheck[r][c]) {
+                        const tempVisited = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(false));
+                        const result = exploreTerritory(r, c, tempVisited, scoringBoardState);
+                        
+                        if (!result.isSurrounded) {
+                            hasUnresolvedTerritory = true;
+                            visualizeCurrentScoringState(); 
+                            statusElement.textContent = `🚨 미확정 경계(❓)가 발견되었습니다. 경계석을 추가 배치하여 집을 확정해 주세요.`;
+                            alert("아직 정리되지 않은 미확정 영역(❓)이 있습니다. 경계석을 추가로 놓아 영역을 닫은 후 '정산 완료' 버튼을 다시 눌러주세요.");
+                            return;
+                        }
+                        
+                        result.visitedCoords.forEach(coordStr => {
+                             const [tr, tc] = coordStr.split(',').map(Number);
+                             visitedCheck[tr][tc] = true;
+                        });
+                    }
+                }
+            }
+            
+            let tempCapturedStones = [...capturedStones];
+            const territory = { 1: 0, 2: 0 }; 
+            
+            deadStones.forEach(coordStr => {
+                const [r, c] = coordStr.split(',').map(Number);
+                const stoneColor = boardState[r][c]; 
+                if (stoneColor === 1) { tempCapturedStones[1]++; } 
+                else if (stoneColor === 2) { tempCapturedStones[0]++; }
+            });
+
+            removeTerritoryMarkers();
+            removeVirtualStones(); 
+            const finalVisited = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(false));
+
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (scoringBoardState[r][c] === 0 && !finalVisited[r][c]) {
+                        const result = exploreTerritory(r, c, finalVisited, scoringBoardState);
+                        
+                        if (result.isSurrounded) {
+                            territory[result.surrounder] += result.emptyCount;
+                            result.visitedCoords.forEach(coordStr => {
+                                const [tr, tc] = coordStr.split(',').map(Number);
+                                markTerritory(tr, tc, result.surrounder);
+                            });
+                        }
+                        
+                        result.visitedCoords.forEach(coordStr => {
+                             const [tr, tc] = coordStr.split(',').map(Number);
+                             finalVisited[tr][tc] = true;
+                        });
+                    }
+                }
+            }
+            
+            for (const coordStr in virtualStones) {
+                const [r, c] = coordStr.split(',').map(Number);
+                const player = virtualStones[coordStr];
+                if (boardState[r][c] === 0) { 
+                    placeVirtualStoneElement(r, c, player);
+                }
+            }
+            
+            const blackScore = territory[1] + tempCapturedStones[0]; 
+            const whiteScore = territory[2] + tempCapturedStones[1];
+            
+            const finalBlackScore = blackScore;
+            const finalWhiteScore = whiteScore + currentKomi; // 선택된 덤 적용
+
+            let winnerText;
+            if (finalBlackScore > finalWhiteScore) {
+                winnerText = `흑돌 승리 ( ${finalBlackScore.toFixed(1)} vs ${finalWhiteScore.toFixed(1)} )`;
+            } else if (finalWhiteScore > finalBlackScore) {
+                winnerText = `백돌 승리 ( ${finalWhiteScore.toFixed(1)} vs ${finalBlackScore.toFixed(1)} )`;
+            } else {
+                winnerText = `무승부`;
+            }
+            
+            statusElement.textContent = `최종 점수 확정! ${winnerText}`;
+            
+            alert(`--- 최종 정산 결과 (덤 ${currentKomi.toFixed(1)}점 적용) ---\n` +
+                  `흑돌 총점: ${finalBlackScore.toFixed(1)}점 (집: ${territory[1]}, 따낸 돌: ${tempCapturedStones[0]})\n` +
+                  `백돌 총점: ${finalWhiteScore.toFixed(1)}점 (집: ${territory[2]}, 따낸 돌: ${tempCapturedStones[1]}, 덤: ${currentKomi.toFixed(1)}점)\n\n` +
+                  `>>> ${winnerText} <<<`);
+        }
+
+        function exploreTerritory(r, c, visited, board) {
+            let emptyCount = 0;
+            const queue = [[r, c]];
+            visited[r][c] = true;
+            
+            let surroundingPlayer = 0; 
+            let isSurrounded = true; 
+            const visitedCoords = new Set(); 
+            visitedCoords.add(`${r},${c}`);
+
+            while (queue.length > 0) {
+                const [currR, currC] = queue.shift();
+                emptyCount++;
+
+                for (const [dr, dc] of DIRECTIONS) {
+                    const nr = currR + dr;
+                    const nc = currC + dc;
+
+                    if (nr >= 0 && nr < board.length && nc >= 0 && nc < board.length) {
+                        const neighbor = board[nr][nc];
+                        
+                        if (neighbor === 0) {
+                            if (!visited[nr][nc]) {
+                                visited[nr][nc] = true;
+                                queue.push([nr, nc]);
+                                visitedCoords.add(`${nr},${nc}`); 
+                            }
+                        } else { 
+                            if (surroundingPlayer === 0) {
+                                surroundingPlayer = neighbor;
+                            } else if (surroundingPlayer !== neighbor) {
+                                surroundingPlayer = 3; 
+                                isSurrounded = false;
+                            }
+                        }
+                    } 
+                }
+            }
+
+            if (surroundingPlayer === 3 || surroundingPlayer === 0) {
+                 isSurrounded = false; 
+            }
+            
+            return { emptyCount, isSurrounded, surrounder: isSurrounded ? surroundingPlayer : 0, visitedCoords };
+        }
+
+        function markTerritory(r, c, player) {
+            const spot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+            if (spot) {
+                const existingMarker = spot.querySelector('.territory-marker');
+                if (existingMarker) {
+                    spot.removeChild(existingMarker);
+                }
+
+                const marker = document.createElement('div');
+                marker.classList.add('territory-marker');
+                
+                if (player === 1) {
+                    marker.classList.add('territory-black');
+                } else if (player === 2) {
+                    marker.classList.add('territory-white');
+                } else {
+                    marker.classList.add('territory-unknown');
+                }
+                spot.appendChild(marker);
+            }
+        }
+        
+        function placeVirtualStoneElement(r, c, player) {
+            const spot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+            if (spot) { 
+                removeVirtualStonesAt(r, c); 
+                
+                const virtualStone = document.createElement('div');
+                virtualStone.classList.add('virtual-stone', player === 1 ? 'virtual-black-stone' : 'virtual-white-stone');
+                spot.appendChild(virtualStone);
+            }
+        }
+        
+        function removeVirtualStonesAt(r, c) {
+            const spot = document.querySelector(`.stone-spot[data-row="${r}"][data-col="${c}"]`);
+            if (spot) {
+                const existingVirtualStone = spot.querySelector('.virtual-stone');
+                if (existingVirtualStone) {
+                    spot.removeChild(existingVirtualStone);
+                }
+            }
+        }
+
+        function removeTerritoryMarkers() {
+            const allSpots = document.querySelectorAll('.stone-spot');
+            allSpots.forEach(spot => {
+                const existingMarker = spot.querySelector('.territory-marker');
+                if (existingMarker) {
+                    spot.removeChild(existingMarker);
+                }
+            });
+        }
+
+        function removeVirtualStones() {
+            const allSpots = document.querySelectorAll('.stone-spot');
+            allSpots.forEach(spot => {
+                const existingVirtualStone = spot.querySelector('.virtual-stone');
+                if (existingVirtualStone) {
+                    spot.removeChild(existingVirtualStone);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

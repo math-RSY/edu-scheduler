@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.min.js" async></script>
+    <style>
+        :root { --main: #00b894; --bg: #f5f6fa; --danger: #fab1a0; --return: #74b9ff; --logout: #b2bec3; }
+        body { margin: 0; font-family: 'Malgun Gothic', sans-serif; height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+        
+        /* 📊 관리 대시보드 레이아웃 */
+        #adminPanel { display: none; background: #2d3436; color: white; padding: 15px; z-index: 2000; position: fixed; width: 100%; box-sizing: border-box; top:0; }
+        .admin-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+        #searchBox { padding: 6px 12px; border-radius: 4px; border: none; width: 160px; font-size: 0.9rem; }
+        .table-scroll { background: white; color: black; max-height: 400px; overflow-y: auto; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { border: 1px solid #dfe6e9; padding: 8px; text-align: center; }
+        .row-escape { background-color: #ffcccc !important; }
+        .row-return { background-color: #d1e9ff !important; }
+        .row-logout { background-color: #f1f2f6 !important; color: #7f8c8d !important; }
+        .score-info { background: #f1f2f6; font-weight: bold; color: var(--main); }
+        .del-btn { background: #ff7675; color: white; border: none; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        
+        /* 📡 원격 제어 */
+        .open-btn { background: #2ecc71; color: white; border: none; padding: 3px 6px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 2px; }
+        .close-btn { background: #e67e22; color: white; border: none; padding: 3px 6px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 2px; }
+        .unlock-btn { background: #9b59b6; color: white; border: none; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        
+        .content-pushed { margin-top: 520px !important; transition: margin-top 0.3s ease; }
+      
+        /* 🔐 로그인 폼 */
+        #loginArea { flex: 1; display: flex; justify-content: center; align-items: center; }
+        .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 280px; text-align: center; }
+        input[type="text"], input[type="number"] { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem; }
+        
+        /* 📝 학생 문제 영역 */
+        #studentView { display: none; flex: 1; flex-direction: column; overflow: hidden; background: white; }
+        .step-bar { background: #f1f2f6; padding: 10px; display: flex; gap: 5px; overflow-x: auto; position: sticky; top:0; z-index: 100; }
+        .step-btn { padding: 8px 15px; border: 1px solid #ccc; background: white; border-radius: 5px; cursor: pointer; white-space: nowrap; font-weight: bold; }
+        .step-btn.active { background: var(--main); color: white; border-color: var(--main); }
+        
+        #problemArea { flex: 1; overflow-y: auto; padding: 25px; padding-bottom: 120px; max-width: 980px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+        .prob-item { 
+            position: relative; margin-bottom: 25px; padding: 30px; border: 1px solid #eee; border-radius: 15px; 
+            background: white; font-size: 1.35rem !important; display: flex; align-items: center; flex-wrap: wrap; 
+            line-height: 2.5 !important; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        mjx-container { font-size: 1.2em !important; margin: 0 8px !important; vertical-align: middle !important; }
+      
+        /* 🧮 부호 원클릭 토글 UI */
+        .ans-container { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; background: #f9f9f9; padding: 4px 8px; border-radius: 8px; border: 1px dashed #ccc; }
+        .ans-label { font-size: 1.15rem; font-weight: bold; color: #333; }
+        
+        .sign-toggle-btn { font-size: 1.25rem; font-weight: bold; height: 38px; width: 45px; text-align: center; border: 2px solid var(--main); border-radius: 6px; cursor: pointer; background: white; color: #333; transition: background 0.1s; display: inline-flex; align-items: center; justify-content: center; user-select: none; }
+        .sign-toggle-btn:active { background: #e0f7fa; }
+        
+        .fraction-box { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; margin: 0 2px; }
+        .num-input { font-size: 1.15rem !important; font-weight: bold !important; text-align: center !important; border: 2px solid var(--main) !important; border-radius: 6px !important; width: 50px !important; height: 32px !important; padding: 0 !important; background: white; }
+        .frac-line { width: 50px; height: 2px; background: #333; margin: 1px 0; }
+      
+        /* 👁️ 학생용 정답 확인 버튼 */
+        .peek-ans-btn { position: absolute; top: 10px; right: 10px; background: #ffeaa7; color: #d63031; border: 1px solid #f1c40f; padding: 5px 12px; border-radius: 6px; font-size: 0.9rem; font-weight: bold; cursor: pointer; }
+
+        /* 하단 제어 바 */
+        .footer { position: fixed; bottom: 0; width: 100%; padding: 15px; background: rgba(255,255,255,0.95); border-top: 1px solid #ddd; display: flex; justify-content: center; gap: 10px; z-index: 1000; }
+        .btn { padding: 10px 25px; border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; font-size: 1.1rem; }
+        .admin-link { position: fixed; bottom: 5px; right: 5px; color: #ddd; font-size: 10px; cursor: pointer; z-index: 1001; }
+
+        /* 🚨 모달 */
+        .modal-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:5000; justify-content:center; align-items:center; }
+        .modal-box { background:white; padding:25px; border-radius:15px; width:340px; text-align:center; box-shadow:0 5px 15px rgba(0,0,0,0.3); font-size:1.1rem; line-height:1.6; }
+        .modal-btns { display:flex; gap:10px; justify-content:center; margin-top:20px; }
+        .m-btn { padding:8px 20px; border:none; border-radius:6px; font-weight:bold; cursor:pointer; }
+
+        /* 🔒 락스크린 */
+        #lockScreen { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:#111111; color:#ff7675; z-index:99999; flex-direction:column; justify-content:center; align-items:center; font-size:1.8rem; font-weight:bold; text-align:center; padding:30px; box-sizing:border-box; line-height:1.8; }
+    </style>
+</head>
+<body>
+<div style="position: fixed; top: 10px; left: 10px; width: 90px; height: 35px; z-index: 1500; pointer-events: none; overflow: visible;">
+    <div class="signature-container" style="display: flex; align-items: center; color: #888; font-size: 14px; font-weight: bold; font-family: Georgia, serif; transform: scale(0.35); transform-origin: left top; white-space: nowrap;">
+        by
+        <div class="logo-container" style="background-color: #000; border: 1px solid #1a1a1a; display: inline-flex; flex-direction: column; justify-content: center; align-items: center; padding: 2px 5px; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);">
+            <div class="logo-text" style="font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; font-family: Georgia, serif;">
+                <span class="initial" style="letter-spacing: 12px; display: inline-block; margin-right: -13px;">D</span><span class="dot" style="margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1;">.</span><span class="initial" style="letter-spacing: 12px; display: inline-block; margin-right: -13px;">A</span><span class="dot" style="margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1;">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0; display: inline-block;">D</span><span class="dot" style="margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1;">.</span>
+            </div>
+            <div class="sub-text" style="font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; margin-bottom: 0; line-height: 1; font-family: Georgia, serif;">Desiring Angel Devil</div>
+        </div>
+    </div>
+</div>     
+
+<div id="lockScreen">
+    <div>⚠️ 전체화면 이탈 발생! 시험 화면이 잠겼습니다.</div>
+    <div style="font-size:1.2rem; color:#b2bec3; margin-top:15px;">교사 제어 대시보드에서 [잠금해제] 처리가 완료되어야 시험을 재개할 수 있습니다.</div>
+</div>
+
+<div class="admin-link" onclick="openAdmin()">[Admin]</div>
+     
+<div id="adminPanel">
+    <div class="admin-controls">
+        <div style="width: 90px; height: 32px; position: relative; display: inline-block; overflow: visible; margin-right: 5px;">
+            <div class="signature-container" style="display: flex; align-items: center; color: #DDD; font-size: 16px; font-weight: bold; font-family: Georgia, serif; position: absolute; top: 50%; left: 0; transform: translateY(-50%) scale(0.4); transform-origin: left center; white-space: nowrap;">
+                by
+                <div class="logo-container" style="background-color: #000; border: 1px solid #1a1a1a; display: inline-flex; flex-direction: column; justify-content: center; align-items: center; padding: 2px 5px; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);">
+                    <div class="logo-text" style="font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; font-family: Georgia, serif;">
+                        <span class="initial" style="letter-spacing: 12px; display: inline-block; margin-right: -13px;">D</span><span class="dot" style="margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1;">.</span><span class="initial" style="letter-spacing: 12px; display: inline-block; margin-right: -13px;">A</span><span class="dot" style="margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1;">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0; display: inline-block;">D</span><span class="dot" style="margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1;">.</span>
+                    </div>
+                    <div class="sub-text" style="font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; margin-bottom: 0; line-height: 1; font-family: Georgia, serif;">Desiring Angel Devil</div>
+                </div>
+            </div>
+        </div>
+        <b style="font-size: 1.05rem;">2학년 관리자 대시보드</b>
+        <input type="text" id="searchBox" placeholder="이름/학번 검색..." oninput="renderDash()">
+        <button onclick="refreshDash()">🔄 실시간 갱신</button>
+        <button onclick="bulkRemoteAction('open')" style="background:#2ecc71; color:white; font-weight:bold;">📢 화면내 전원 열기</button>
+        <button onclick="bulkRemoteAction('close')" style="background:#e67e22; color:white; font-weight:bold;">🤫 화면내 전원 닫기</button>
+        <button onclick="downloadCSV()" style="background:#27ae60; color:white;">CSV 저장</button>
+        <button onclick="resetData()" style="background:#e74c3c; color:white;">데이터 전체삭제</button>
+        <button onclick="closeAdmin()">닫기</button>
+    </div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>최종시각</th><th>학번</th><th>이름</th><th>상태</th><th>이탈</th><th>관리 및 제어 행위</th></tr></thead>
+            <tbody id="dashBody"></tbody>
+        </table>
+    </div>
+</div>
+     
+<div id="loginArea">
+    <div class="card">
+        <h2 style="color:var(--main);">연립방정식 마스터 v15.3</h2>
+        <input type="text" id="sid" placeholder="학번 (5자리)">
+        <input type="text" id="sname" placeholder="이름">
+        <input type="number" id="syncCode" placeholder="동기화 코드 (숫자)">
+        <button onclick="login()" class="btn" style="background:var(--main); width:100%; margin-top:10px;">시험 시작</button>
+    </div>
+</div>
+     
+<div id="studentView">
+    <div class="step-bar" id="stepBar"></div>
+    <div id="problemArea"></div>
+    <div class="footer">
+        <button class="btn" style="background:#34495e;" onclick="enterFullscreen()">🖥️ 전체화면 고정</button>
+        <button class="btn" style="background:#e67e22;" onclick="askRefresh()">🔄 문제 새로고침</button>
+        <button class="btn" style="background:#27ae60;" onclick="submitStep()">채점 및 제출</button>
+        <button class="btn" style="background:#636e72;" onclick="askLogout()">로그아웃</button>
+    </div>
+</div>
+
+<div id="customModal" class="modal-overlay">
+    <div class="modal-box">
+        <div id="modalText">안내 메시지</div>
+        <div class="modal-btns" id="modalBtnArea"></div>
+    </div>
+</div>
+     
+<script>
+    let user = { sid:'', name:'', sync:0, escape:0 }, currentStep=1, answers=[], pSeed=1, isLive=false;
+    let dashData = [], showAnsMode = false, isInternalAction = false;
+    let currentlyRenderedSids = []; 
+    const varMainColor = "#00b894";
+     
+    function srnd(){ pSeed=(pSeed*9301+49297)%233280; return pSeed/233280; }
+
+    function formatStandardEq(a, b, c) {
+        let partA = "";
+        if (a === 1) partA = "x";
+        else if (a === -1) partA = "-x";
+        else partA = `${a}x`;
+
+        let partB = "";
+        if (b === 1) partB = "+ y";
+        else if (b === -1) partB = "- y";
+        else if (b > 0) partB = `+ ${b}y`;
+        else partB = `- ${Math.abs(b)}y`;
+
+        return `${partA} ${partB} = ${c}`;
+    }
+
+    function randomizeStructure(a, b, c, v1="x", v2="y") {
+        const rVal = Math.floor(srnd() * 4);
+        const fmt=(num,v)=>num===1?`+ ${v}`:num===-1?`- ${v}`:num>0?`+ ${num}${v}`:`- ${Math.abs(num)}${v}`;
+        const fmtFirst=(num,v)=>num===1?v:num===-1?`-${v}`:`${num}${v}`;
+        
+        if(rVal === 0) return `${fmtFirst(a, v1)} = ${c} ${fmt(-b, v2)}`;
+        if(rVal === 1) return `${fmtFirst(b, v2)} = ${c} ${fmt(-a, v1)}`;
+        if(rVal === 2) return `${fmtFirst(a, v1)} ${fmt(b, v2)} ${-c >= 0 ? '+ ' + (-c) : '- ' + Math.abs(c)} = 0`;
+        return `${fmtFirst(a, v1)} ${fmt(b, v2)} = ${c}`;
+    }
+
+    // 자연스러운 소수 표현 문자열 메이커 (정수와 소수가 조화롭게 믹스됨)
+    function makeDecimalStr(coeff, valX, valY, useX) {
+        let isFloat = srnd() > 0.4; 
+        let finalCoeff = isFloat ? coeff : Math.round(coeff * 10);
+        
+        let subCoeff = srnd() > 0.4 ? 0.3 : 1; 
+        if(subCoeff === 0.3) subCoeff = parseFloat((Math.floor(srnd()*3)+1 * 0.2).toFixed(1));
+        
+        let totalC = parseFloat((finalCoeff * (useX ? valX : valY) + subCoeff * (useX ? valY : valX)).toFixed(1));
+        
+        let part1 = finalCoeff === 1 ? (useX?"x":"y") : finalCoeff === -1 ? (useX?"-x":"-y") : `${finalCoeff}${useX?"x":"y"}`;
+        let part2 = subCoeff === 1 ? `+ ${useX?"y":"x"}` : subCoeff === -1 ? `- ${useX?"y":"x"}` : subCoeff > 0 ? `+ ${subCoeff}${useX?"y":"x"}` : `- ${Math.abs(subCoeff)}${useX?"y":"x"}`;
+        
+        return { txt: `${part1} ${part2} = ${totalC}`, ca: useX?finalCoeff:subCoeff, cb: useX?subCoeff:finalCoeff, cc: totalC };
+    }
+
+    // 오차 없는 순수 분수식 텍스트 가공 처리 장치
+    function makeFractionStr(den, n1, n2, valX, valY) {
+        let topC = n1 * valX + n2 * valY;
+        let c_txt = topC >= 0 ? `\\frac{${topC}}{${den}}` : `-\\frac{${Math.abs(topC)}}{${den}}`;
+        let a_txt = n1 >= 0 ? (n1 === 1 ? "x" : `\\frac{${n1}}{${den}}x`) : (n1 === -1 ? "-x" : `-\\frac{${Math.abs(n1)}}{${den}}x`);
+        
+        let b_txt = "";
+        if (n2 === 1) b_txt = "+ y";
+        else if (n2 === -1) b_txt = "- y";
+        else if (n2 > 0) b_txt = `+ \\frac{${n2}}{${den}}y`;
+        else b_txt = `- \\frac{${Math.abs(n2)}}{${den}}y`;
+        
+        if(a_txt === "x" || a_txt === "-x") a_txt = n1 >= 0 ? `\\frac{${n1}}{${den}}x` : `-\\frac{${Math.abs(n1)}}{${den}}x`;
+
+        return `${a_txt} ${b_txt} = ${c_txt}`;
+    }
+     
+    function makeProb(step) {
+        const r=(min,max)=>Math.floor(srnd()*(max-min+1))+min;
+        let x = r(-5, 5); if(x===0) x=1;
+        let y = r(-5, 5); if(y===0) y=2;
+        let a1, b1, c1, a2, b2, c2;
+        let eq1 = "", eq2 = "";
+        
+        const fmt=(a,v)=>a===1?`+ ${v}`:a===-1?`- ${v}`:a>0?`+ ${a}${v}`:`- ${Math.abs(a)}${v}`;
+        const fmtFirst=(a,v)=>a===1?v:a===-1?`-${v}`:`${a}${v}`;
+        
+        let loopCount = 0;
+        while(true) {
+            loopCount++;
+            if (loopCount > 40) { x = 2; y = 1; eq1 = "x + y = 3"; eq2 = "2x - y = 3"; a1=1; b1=1; a2=2; b2=-1; break; }
+
+            if (step === 1) { 
+                const pool = [1, -1, 2, -2, 3, -3];
+                a1 = pool[Math.floor(srnd()*6)]; b1 = pool[Math.floor(srnd()*6)];
+                a2 = pool[Math.floor(srnd()*6)]; b2 = pool[Math.floor(srnd()*6)];
+                if (a1 === a2 && b1 === b2) b2 = -b1; 
+                c1 = a1*x + b1*y; c2 = a2*x + b2*y;
+                eq1 = formatStandardEq(a1, b1, c1);
+                eq2 = formatStandardEq(a2, b2, c2);
+            } 
+            else if (step === 2) { 
+                const coeffPool = [1, 2, 3, -1, -2, -3];
+                let targetCoeff = coeffPool[Math.floor(srnd()*6)];
+                let isXTarget = srnd() > 0.5;
+                
+                if (isXTarget) {
+                    let k = r(-3, 3); if(k===0) k=1;
+                    let constVal = (targetCoeff * x) - (k * y);
+                    let leftTxt = targetCoeff === 1 ? "x" : targetCoeff === -1 ? "-x" : `${targetCoeff}x`;
+                    let rightTxt = `${k === 1 ? 'y' : k === -1 ? '-y' : k + 'y'} ${constVal >= 0 ? '+ ' + constVal : '- ' + Math.abs(constVal)}`;
+                    eq1 = `${leftTxt} = ${rightTxt}`;
+                    a1 = targetCoeff; b1 = -k; c1 = constVal;
+                    
+                    a2 = r(1,3)*(srnd()>0.5?1:-1); b2 = r(1,3)*(srnd()>0.5?1:-1); c2 = a2*x + b2*y;
+                    eq2 = formatStandardEq(a2, b2, c2);
+                } else {
+                    let k = r(-3, 3); if(k===0) k=1;
+                    let constVal = (targetCoeff * y) - (k * x);
+                    let leftTxt = targetCoeff === 1 ? "y" : targetCoeff === -1 ? "-y" : `${targetCoeff}y`;
+                    let rightTxt = `${k === 1 ? 'x' : k === -1 ? '-x' : k + 'x'} ${constVal >= 0 ? '+ ' + constVal : '- ' + Math.abs(constVal)}`;
+                    eq1 = `${leftTxt} = ${rightTxt}`;
+                    a1 = -k; b1 = targetCoeff; c1 = constVal;
+                    
+                    a2 = r(1,3)*(srnd()>0.5?1:-1); b2 = r(1,3)*(srnd()>0.5?1:-1); c2 = a2*x + b2*y;
+                    eq2 = formatStandardEq(a2, b2, c2);
+                }
+            } 
+            else if (step === 3 || step === 4) { 
+                a1 = r(1, 4); b1 = r(-4, 4); if(b1===0) b1=1;
+                a2 = r(1, 4); b2 = r(-4, 4); if(b2===0) b2=-1;
+                c1 = a1*x + b1*y; c2 = a2*x + b2*y;
+                
+                if(srnd() > 0.6) {
+                    eq1 = `x = \\frac{${c1} ${b1>=0?'-':'+'} ${Math.abs(b1)}y}{${a1}}`; 
+                    if(c1 % a1 === 0 && b1 % a1 === 0) {
+                        let k = -b1/a1; let cv = c1/a1;
+                        eq1 = `x = ${k===1?'y':k===-1?'-y':k+'y'} ${cv>=0?'+ '+cv:'- '+Math.abs(cv)}`;
+                    } else { eq1 = randomizeStructure(a1, b1, c1); }
+                } else { eq1 = randomizeStructure(a1, b1, c1); }
+                eq2 = randomizeStructure(a2, b2, c2);
+            } 
+            // 5단계: 소수 계수 (25% 확률로 상하식 모두 소수 콤보 등장 및 계수 믹스 시스템)
+            else if (step === 5) { 
+                let d1 = srnd() > 0.5 ? 0.1 : 0.2;
+                let rawCoeff1 = parseFloat((r(1,3)*d1).toFixed(1));
+                let decData1 = makeDecimalStr(rawCoeff1, x, y, srnd()>0.5);
+                
+                // 25% 확률로 양쪽 다 소수식 폭탄 배치
+                if(srnd() < 0.25) {
+                    let d2 = srnd() > 0.5 ? 0.1 : 0.2;
+                    let rawCoeff2 = parseFloat((r(1,3)*d2).toFixed(1));
+                    let decData2 = makeDecimalStr(rawCoeff2, x, y, srnd()>0.5);
+                    
+                    eq1 = decData1.txt; eq2 = decData2.txt;
+                    a1 = decData1.ca; b1 = decData1.cb; c1 = decData1.cc;
+                    a2 = decData2.ca; b2 = decData2.cb; c2 = decData2.cc;
+                } else {
+                    let ja2 = r(1, 4); let jb2 = r(-3, 3); if(jb2===0) jb2=1; let jc2 = ja2*x + jb2*y;
+                    let normEq = randomizeStructure(ja2, jb2, jc2);
+                    
+                    if(srnd() > 0.5) {
+                        eq1 = decData1.txt; eq2 = normEq;
+                        a1 = decData1.ca; b1 = decData1.cb; c1 = decData1.cc;
+                        a2 = ja2; b2 = jb2; c2 = jc2;
+                    } else {
+                        eq1 = normEq; eq2 = decData1.txt;
+                        a1 = ja2; b1 = jb2; c1 = jc2;
+                        a2 = decData1.ca; b2 = decData1.cb; c2 = decData1.cc;
+                    }
+                }
+            } 
+            // 6단계: 분수 계수 (25% 확률로 양면 대분수/소분수 정렬화 기법)
+            else if (step === 6) { 
+                let den1 = [2, 3, 4, 5][Math.floor(srnd()*4)];
+                let num1_1 = r(1, 2)*(srnd()>0.5?1:-1);
+                let num1_2 = r(1, 2)*(srnd()>0.5?1:-1);
+                
+                if(srnd() < 0.25) {
+                    let den2 = [2, 3, 4, 5][Math.floor(srnd()*4)];
+                    if(den1 === den2) den2 = den1 === 3 ? 4 : 3;
+                    let num2_1 = r(1, 2)*(srnd()>0.5?1:-1);
+                    let num2_2 = r(1, 2)*(srnd()>0.5?1:-1);
+                    
+                    eq1 = makeFractionStr(den1, num1_1, num1_2, x, y);
+                    eq2 = makeFractionStr(den2, num2_1, num2_2, x, y);
+                    a1 = num1_1/den1; b1 = num1_2/den1; c1 = (num1_1*x + num1_2*y)/den1;
+                    a2 = num2_1/den2; b2 = num2_2/den2; c2 = (num2_1*x + num2_2*y)/den2;
+                } else {
+                    let fracEq = makeFractionStr(den1, num1_1, num1_2, x, y);
+                    let ja2 = r(1, 4); let jb2 = r(-3, 3); if(jb2===0) jb2=-1; let jc2 = ja2*x + jb2*y;
+                    let normEq = randomizeStructure(ja2, jb2, jc2);
+                    
+                    if(srnd() > 0.5) {
+                        eq1 = fracEq; eq2 = normEq;
+                        a1 = num1_1/den1; b1 = num1_2/den1; c1 = (num1_1*x + num1_2*y)/den1;
+                        a2 = ja2; b2 = jb2; c2 = jc2;
+                    } else {
+                        eq1 = normEq; eq2 = fracEq;
+                        a1 = ja2; b1 = jb2; c1 = jc2;
+                        a2 = num1_1/den1; b2 = num1_2/den1; c2 = (num1_1*x + num1_2*y)/den1;
+                    }
+                }
+            }
+            // 7단계: 종합
+            else if (step === 7) { 
+                let type = r(1, 3);
+                if (type === 1) { 
+                    let k1 = r(2, 3); let k2 = r(2, 3);
+                    let ta = r(-2, 2); if(ta===0) ta=1; let tb = r(2, 4);
+                    let targetConst = ta*x + tb*y;
+                    let innerC = targetConst - 1; let right_side_val = k1*(innerC) - k2*(y + 2);
+                    let rx = r(1, 2); let ry = r(-2, 2); if(ry===0) ry=-1;
+                    let remConst = right_side_val - (rx*x + ry*y);
+                    
+                    eq1 = `${k1}(${fmtFirst(ta,'x')}${fmt(tb,'y')}-1) - ${k2}(y+2) = ${fmtFirst(rx,'x')}${fmt(ry,'y')}${remConst >= 0 ? '+'+remConst : remConst}`;
+                    eq2 = `${fmtFirst(ta,'x')} ${fmt(tb,'y')} = ${targetConst}`;
+                    a1 = k1*ta - rx; b1 = k1*tb - k2 - ry; c1 = remConst + k1 + k2*2;
+                    a2 = ta; b2 = tb; c2 = targetConst;
+                } else if (type === 2) {
+                    let k = r(2, 3);
+                    let left_x = 0.3 * k; let left_y = 0.2;
+                    let right_c = left_x*x + left_y*y - (0.3*2);
+                    eq1 = `0.3(${k}x - 2) = ${right_c.toFixed(1)} - 0.2y`;
+                    a1 = left_x; b1 = 0.2; c1 = right_c + 0.6;
+                    a2 = r(1, 3); b2 = r(1, 2); c2 = a2*x + b2*y;
+                    eq2 = randomizeStructure(a2, b2, c2);
+                } else {
+                    let den = srnd() > 0.5 ? 3 : 4;
+                    let c1_top = Math.round(((1/den)*x + y)*den);
+                    eq1 = `\\frac{1}{${den}}(x + ${den*2}) + y = \\frac{${c1_top + den*2}}{${den}}`;
+                    let den2 = den === 3 ? 2 : 3;
+                    let c2_top = Math.round((x - (1/den2)*y)*den2);
+                    eq2 = `x = \\frac{${c2_top + den2}}{${den2}} + \\frac{1}{${den2}}(y - ${den2})`;
+                    a1 = 1/den; b1 = 1; c1 = c1_top/den;
+                    a2 = 1; b2 = -1/den2; c2 = c2_top/den2;
+                }
+            }
+            if (Math.abs(a1*b2 - a2*b1) > 0.001) { break; }
+        }
+        let finalTex = "\\begin{cases} " + eq1 + " \\\\ " + eq2 + " \\end{cases}";
+        return { h: finalTex, ax: x, ay: y };
+    }
+     
+    function showModal(msg, btns) {
+        isInternalAction = true;
+        document.getElementById('modalText').innerHTML = msg;
+        const area = document.getElementById('modalBtnArea'); area.innerHTML = '';
+        btns.forEach(b => { area.innerHTML += `<button class="m-btn" style="background:${b.bg}; color:white;" onclick="${b.act}">${b.txt}</button>`; });
+        document.getElementById('customModal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('customModal').style.display = 'none'; setTimeout(() => { isInternalAction = false; }, 100); }
+    function cancelModal() { closeModal(); isLive = true; } 
+
+    function login() {
+        user.sid = document.getElementById('sid').value.trim();
+        user.name = document.getElementById('sname').value.trim();
+        user.sync = parseInt(document.getElementById('syncCode').value) || 0;
+        if(!user.sid || !user.name) { alert("학번/이름 입력 필수!"); return; }
+        
+        document.getElementById('loginArea').style.display='none';
+        document.getElementById('studentView').style.display='flex';
+        enterFullscreen();
+        isLive = true;
+        
+        const bar = document.getElementById('stepBar'); bar.innerHTML = "";
+        const stepNames = ["1단:가감기초", "2단:대입법", "3단:정수계수", "4단:정수심화", "5단:소수계수", "6단:분수계수", "7단:최종괄호(종합)"];
+        for(let i=1; i<=7; i++) bar.innerHTML += `<button id="sb-${i}" class="step-btn" onclick="loadStep(${i})">${stepNames[i-1]}</button>`;
+        loadStep(1);
+        
+        setInterval(checkRemoteStatus, 6000);
+        document.addEventListener('fullscreenchange', handleFullscreenLock);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenLock);
+    }
+
+    function handleFullscreenLock() {
+        if (isLive && !document.fullscreenElement && !document.webkitFullscreenElement) {
+            user.escape++;
+            save("🔒화면잠김"); 
+            document.getElementById('lockScreen').style.display = 'flex';
+        }
+    }
+
+    // 부호 토글 리스너
+    function toggleSign(id) {
+        const btn = document.getElementById(id);
+        let currentSign = btn.getAttribute('data-sign') || '+';
+        if(currentSign === "+") { btn.setAttribute('data-sign', '-'); btn.innerText = "-"; btn.style.borderColor = "#e74c3c"; }
+        else { btn.setAttribute('data-sign', '+'); btn.innerText = "+"; btn.style.borderColor = "var(--main)"; }
+    }
+     
+    function loadStep(s) {
+        currentStep = s; pSeed = 3000 + s + user.sync;
+        document.querySelectorAll('.step-btn').forEach(b=>b.classList.remove('active'));
+        document.getElementById('sb-'+s).classList.add('active');
+        const area = document.getElementById('problemArea'); area.innerHTML = ''; answers = [];
+        
+        for(let i=0; i<20; i++){
+            let p = makeProb(s); answers.push({x: p.ax, y: p.ay});
+            let ui = `
+                <div class="ans-container">
+                    <span class="ans-label">x =</span>
+                    <div id="signX-${i}" class="sign-toggle-btn" data-sign="+" onclick="toggleSign('signX-${i}')">+</div>
+                    <div class="fraction-box">
+                        <input type="text" id="numX-${i}" class="num-input" placeholder="분자">
+                        <div class="frac-line"></div>
+                        <input type="text" id="denX-${i}" class="num-input" placeholder="분모" value="1">
+                    </div>
+                </div>
+                <div class="ans-container">
+                    <span class="ans-label">y =</span>
+                    <div id="signY-${i}" class="sign-toggle-btn" data-sign="+" onclick="toggleSign('signY-${i}')">+</div>
+                    <div class="fraction-box">
+                        <input type="text" id="numY-${i}" class="num-input" placeholder="분자">
+                        <div class="frac-line"></div>
+                        <input type="text" id="denY-${i}" class="num-input" placeholder="분모" value="1">
+                    </div>
+                </div>`;
+            let ansBtn = `<button id="peekBtn-${i}" class="peek-ans-btn" style="display: none;" onclick="peekAnswer(${i})">👁️ 정답보기</button>`;
+            area.innerHTML += `<div class="prob-item" id="card-${i}">${ansBtn}${i+1}. &nbsp; \\(${p.h}\\) &nbsp; ${ui}</div>`;
+        }
+        
+        if(window.MathJax && window.MathJax.typesetPromise) {
+            window.MathJax.typesetPromise([area]).catch(function (err) { console.log(err.message); });
+        }
+        checkRemoteStatus(); save("학습중");
+    }
+
+    function peekAnswer(i) {
+        let t = answers[i];
+        let info = `<div style='text-align:center; font-size:1.4rem; line-height:2.2;'><b style='color:#00b894;'>[${i+1}번 정답 정보]</b><br><br><div style="font-size:2rem; color:#d63031; font-weight:bold;">x = ${t.x}<br>y = ${t.y}</div></div>`;
+        showModal(info, [{txt:'닫기', bg:'#636e72', act:'closeModal()'}]);
+    }
+    function toggleAnsButtons(show) { showAnsMode = show; document.querySelectorAll('.peek-ans-btn').forEach(b => { b.style.display = show ? 'block' : 'none'; }); }
+
+    function checkRemoteStatus() {
+        if(!user.sid) return;
+        google.script.run.withSuccessHandler(r => {
+            if (r && r.students) {
+                let myData = r.students.find(s => String(s.sid) === String(user.sid));
+                if(!myData) return;
+                if (myData.status === "🔓해제완료" || myData.status === "학습중") {
+                    if (document.getElementById('lockScreen').style.display === 'flex') {
+                        document.getElementById('lockScreen').style.display = 'none'; enterFullscreen(); save("학습중");
+                    }
+                }
+                if (document.getElementById('adminPanel').style.display === 'block' || myData.status === "🔒정답공개") { toggleAnsButtons(true); } else { toggleAnsButtons(false); }
+            }
+        }).getFullData();
+    }
+     
+    function submitStep() {
+        let score = 0;
+        for(let i=0; i<20; i++){
+            try {
+                let sX = (document.getElementById(`signX-${i}`).getAttribute('data-sign') === '-') ? -1 : 1;
+                let nX = parseFloat(document.getElementById(`numX-${i}`).value);
+                let dX = parseFloat(document.getElementById(`denX-${i}`).value) || 1;
+                let userX = sX * (nX / dX);
+                
+                let sY = (document.getElementById(`signY-${i}`).getAttribute('data-sign') === '-') ? -1 : 1;
+                let nY = parseFloat(document.getElementById(`numY-${i}`).value);
+                let dY = parseFloat(document.getElementById(`denY-${i}`).value) || 1;
+                let userY = sY * (nY / dY);
+                
+                let t = answers[i];
+                let isC = (Math.abs(userX - t.x) < 0.00001 && Math.abs(userY - t.y) < 0.00001);
+                if(isC) score += 5;
+                document.getElementById(`card-${i}`).style.background = isC ? '#e8f5e9' : '#ffebee';
+            } catch(e){ document.getElementById(`card-${i}`).style.background = '#ffebee'; }
+        }
+        save("제출완료", score);
+        showModal(`🎉 채점이 완료되었습니다.<br><br><b>🎯 내 점수: ${score}점</b>`, [{txt:'확인', bg:varMainColor, act:'closeModal()'}]);
+    }
+
+    function askRefresh() { isLive = false; showModal("🔄 문제를 새로고침하시겠습니까?<br>(입력한 정답과 채점 기록이 모두 초기화됩니다.)", [{txt:'확인', bg:'#e67e22', act:'executeRefresh()'}, {txt:'취소', bg:'#636e72', act:'cancelModal()'}]); }
+    function executeRefresh() { closeModal(); user.sync += Math.floor(Math.random()*1000)+1; isLive = true; loadStep(currentStep); save(`🔄 ${currentStep}단 새로고침`); }
+    function askLogout() { isLive = false; showModal("🚪 정말 로그아웃하고 시험을 완전히 종료하시겠습니까?", [{txt:'로그아웃 완료', bg:'#e74c3c', act:'executeLogout()'}, {txt:'취소', bg:'#636e72', act:'cancelModal()'}]); }
+    function executeLogout() { save("🚪 로그아웃"); setTimeout(()=>location.reload(), 400); }
+    
+    function save(status, stepScore = '-') {
+        if(!user.sid) return;
+        google.script.run.processData(JSON.stringify({ sid:user.sid, name:user.name, status:status, step:currentStep, score:stepScore, escape:user.escape }));
+    }
+
+    function enterFullscreen() {
+        const d = document.documentElement;
+        if (d.requestFullscreen) d.requestFullscreen().catch(()=>{});
+        else if (d.webkitRequestFullscreen) d.webkitRequestFullscreen().catch(()=>{});
+    }
+
+    window.onblur = () => { if(isLive && !isInternalAction){ user.escape++; save("🔒화면잠김"); document.getElementById('lockScreen').style.display = 'flex'; } };
+    window.onfocus = () => { 
+        if(isLive && !isInternalAction){ 
+            if(document.getElementById('lockScreen').style.display !== 'flex') {
+                save("복귀완료"); 
+                showModal(`⚠️ <b>[경고] 시험 화면을 이탈했습니다!</b><br><br>현재 총 <b>${user.escape}회</b> 이탈이 감지되었습니다.<br>하단의 <b>[🖥️ 전체화면 고정]</b> 버튼을 눌러 복구하세요.`, [{txt:'확인', bg:'#ff7675', act:'closeModal()'}]);
+            }
+        } 
+    };
+     
+    function openAdmin() { if(prompt("비번?") === "tngkr1234") { document.getElementById('adminPanel').style.display = 'block'; document.getElementById('studentView').classList.add('content-pushed'); refreshDash(); toggleAnsButtons(true); } }
+    function closeAdmin() { document.getElementById('adminPanel').style.display = 'none'; document.getElementById('studentView').classList.remove('content-pushed'); toggleAnsButtons(false); }
+    function refreshDash() { google.script.run.withSuccessHandler(r => { dashData = r.students || []; renderDash(); }).getFullData(); }
+    function remoteAction(sid, act) { google.script.run.withSuccessHandler(() => { refreshDash(); }).remoteToggleAnswer(sid, act); }
+
+    function bulkRemoteAction(act) {
+        if(currentlyRenderedSids.length === 0) { alert("명령을 적용할 학생이 없습니다."); return; }
+        let actName = (act === 'open') ? "정답 공개" : "정답 숨기기";
+        if(confirm(`현재 화면에 보이는 [${currentlyRenderedSids.length}명]에게 일괄 [${actName}] 신호를 전송합니까?`)) {
+            let count = 0;
+            currentlyRenderedSids.forEach(sid => {
+                google.script.run.withSuccessHandler(() => {
+                    count++; if(count === currentlyRenderedSids.length) { alert("명령이 전송되었습니다."); refreshDash(); }
+                }).remoteToggleAnswer(sid, act);
+            });
+        }
+    }
+
+    function unlockStudent(sid) { google.script.run.withSuccessHandler(() => { refreshDash(); }).remoteToggleAnswer(sid, 'unlock'); }
+     
+    function renderDash() {
+        try {
+            const k = document.getElementById('searchBox').value.trim().toLowerCase();
+            const b = document.getElementById('dashBody'); b.innerHTML = '';
+            let filteredData = dashData.filter(s => {
+                let nameStr = s.name !== undefined && s.name !== null ? String(s.name) : '';
+                let sidStr = s.sid !== undefined && s.sid !== null ? String(s.sid) : '';
+                return nameStr.toLowerCase().includes(k) || sidStr.toLowerCase().includes(k);
+            });
+            filteredData.sort((a, b) => {
+                let sA = a.sid ? String(a.sid).replace(/[^0-9]/g, '') : '0';
+                let sB = b.sid ? String(b.sid).replace(/[^0-9]/g, '') : '0';
+                return (parseInt(sA) || 0) - (parseInt(sB) || 0);
+            });
+            currentlyRenderedSids = filteredData.map(s => s.sid);
+            filteredData.forEach(s => {
+                let statusStr = s.status ? String(s.status) : '';
+                let isLocked = statusStr.includes("화면잠김");
+                let rowStyle = isLocked ? "row-escape" : (statusStr.includes("이탈") ? "row-escape" : (statusStr.includes("복귀") ? "row-return" : (statusStr.includes("로그아웃") ? "row-logout" : "")));
+                let sc = Array.isArray(s.scores) ? s.scores : [0,0,0,0,0,0,0];
+                let getScore = (idx) => { let val = sc[idx]; return (val === undefined || val === null || val === "") ? 0 : val; };
+                let lockControlBtn = `<button class="unlock-btn" onclick="unlockStudent('${s.sid}')">🔓잠금해제</button>`;
+                b.innerHTML += `
+                <tr class="${rowStyle}">
+                    <td>${s.time || '-'}</td>
+                    <td>${s.sid || '-'}</td>
+                    <td>${s.name || '-'}</td>
+                    <td><b>${s.status || '-'}</b></td>
+                    <td>${s.escape !== undefined ? s.escape : 0}</td>
+                    <td>
+                        <button class="del-btn" onclick="deleteTarget('${s.sid}', '${s.name}')">삭제</button>
+                        <button class="open-btn" onclick="remoteAction('${s.sid}', 'open')">🔓정답열기</button>
+                        <button class="close-btn" onclick="remoteAction('${s.sid}', 'close')">🔒닫기</button>
+                        | ${lockControlBtn}
+                    </td>
+                </tr>
+                <tr class="score-info ${rowStyle}">
+                    <td colspan="6">
+                        1단: ${getScore(0)}점 | 2단: ${getScore(1)}점 | 3단: ${getScore(2)}점 | 4단: ${getScore(3)}점 | 5단: ${getScore(4)}점 | 6단: ${getScore(5)}점 | 7단: ${getScore(6)}점
+                    </td>
+                </tr>`;
+            });
+        } catch (e) { console.error("대시보드 렌더링 에러: ", e); }
+    }
+    
+    function deleteTarget(sid, name) { if(confirm(name+" 삭제?")) google.script.run.withSuccessHandler(refreshDash).deleteStudent(sid); }
+    function resetData() { if(confirm("전체 삭제?")) google.script.run.withSuccessHandler(refreshDash).clearAll(); }
+    
+    function downloadCSV() {
+        const k = document.getElementById('searchBox').value.trim().toLowerCase();
+        let filteredData = dashData.filter(s => {
+            let nameStr = s.name !== undefined && s.name !== null ? String(s.name) : '';
+            let sidStr = s.sid !== undefined && s.sid !== null ? String(s.sid) : '';
+            return nameStr.toLowerCase().includes(k) || sidStr.toLowerCase().includes(k);
+        });
+        filteredData.sort((a, b) => {
+            let sA = a.sid ? String(a.sid).replace(/[^0-9]/g, '') : '0';
+            let sB = b.sid ? String(b.sid).replace(/[^0-9]/g, '') : '0';
+            return (parseInt(sA) || 0) - (parseInt(sB) || 0);
+        });
+        let csv = "시각,학번,이름,상태,이탈,1단,2단,3단,4단,5단,6단,7단\n";
+        filteredData.forEach(s => {
+            let sc = Array.isArray(s.scores) ? s.scores : [0,0,0,0,0,0,0];
+            let cleanScores = sc.map(v => (v === undefined || v === null || v === "") ? 0 : v);
+            csv += `${s.time || '-'},${s.sid || '-'},${s.name || '-'},${s.status || '-'},${s.escape !== undefined ? s.escape : 0},${cleanScores.join(',')}\n`;
+        });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], {type: 'text/csv;charset=utf-8;'})); a.download = k ? `${k}_반_기록.csv` : '연립방정식_전체기록.csv'; a.click();
+    }
+</script>
+</body>
+</html>

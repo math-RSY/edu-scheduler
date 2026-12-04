@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>수업용 카드 뒤집기 게임</title>
+  <style>
+    :root {
+      --bg-color: #f4f7f6;
+      --primary-color: #4a90e2;
+      --secondary-color: #50e3c2;
+      --card-bg: #34495e;
+      --card-back-bg: #ffffff;
+      --text-color: #2c3e50;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Pretendard', '맑은 고딕', sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      background: white;
+      padding: 15px;
+      padding-top: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    /* --- [로고 스타일 (scale 0.4)] --- */
+    .signature-container {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      transform: scale(0.4);
+      transform-origin: top left;
+      display: flex; 
+      align-items: center; 
+      color: #DDD; 
+      font-size: 16px; 
+      font-weight: bold;
+      font-family: Georgia, 'Times New Roman', Times, serif; 
+      z-index: 10;
+    }
+
+    .logo-container {
+      background-color: #000; 
+      border: 1px solid #1a1a1a; 
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 0px 5px; 
+      margin-left: 5px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); 
+    }
+
+    .logo-text {
+      font-size: 40px; 
+      font-weight: bold;
+      color: #FFD700; 
+      margin: 0; 
+      line-height: 1; 
+      text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; 
+    }
+    
+    .initial {
+      letter-spacing: 12px; 
+      display: inline-block; 
+      margin-right: -13px; 
+    }
+    
+    .dot {
+      margin: 0;
+      padding: 0;
+      display: inline-block; 
+      position: relative;
+      top: -5px; 
+      font-size: 35px; 
+      line-height: 1;
+    }
+
+    .sub-text {
+      font-size: 8px; 
+      color: #a8a8a8; 
+      letter-spacing: 1px;
+      margin-top: 2px; 
+      margin-bottom: 0;
+      line-height: 1;
+    }
+
+    /* --- [UI 요소 공통] --- */
+    h1 { 
+      margin-top: 10px;
+      margin-bottom: 12px; 
+      text-align: center;
+      font-size: 20px;
+    }
+
+    .section {
+      margin-bottom: 12px;
+      padding: 10px;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+    }
+
+    .section h3 { 
+      margin-top: 0; 
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px 4px;
+    }
+
+    .checkbox-group label {
+      background: #f0f0f0;
+      padding: 2px 7px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1.2;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .checkbox-group input {
+      margin-right: 3px;
+      transform: scale(0.85);
+    }
+
+    .checkbox-group input:checked + span {
+      font-weight: bold;
+      color: var(--primary-color);
+    }
+
+    select, input[type="text"] {
+      padding: 5px 8px;
+      font-size: 13px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+
+    textarea {
+      width: 100%;
+      height: 50px;
+      margin-top: 4px;
+      padding: 6px;
+      font-size: 12px;
+    }
+
+    button {
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    button:hover { opacity: 0.9; }
+
+    .btn-start {
+      background-color: #2ecc71;
+      font-size: 16px;
+      padding: 10px;
+      width: 100%;
+      font-weight: bold;
+    }
+
+    /* --- [게임 화면 스타일] --- */
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .game-status {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      font-size: 15px;
+      font-weight: bold;
+      padding: 8px 10px;
+      background: #eef5ff;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    .grid-container {
+      display: grid;
+      gap: 4px;
+      justify-content: center;
+      align-content: center;
+      margin: 0 auto;
+      max-width: 100%;
+    }
+
+    .card {
+      background-color: transparent;
+      perspective: 1000px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      transition: transform 0.4s;
+      transform-style: preserve-3d;
+    }
+
+    .card.flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      padding: 2px;
+      font-weight: bold;
+      line-height: 1.1;
+      overflow: hidden;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+    }
+
+    .card-front {
+      background-color: var(--card-bg);
+      color: white;
+      border: 1px solid #2c3e50;
+    }
+
+    .card-back {
+      background-color: var(--card-back-bg);
+      color: var(--text-color);
+      transform: rotateY(180deg);
+      border: 1px solid var(--primary-color);
+      box-shadow: inset 0 0 3px rgba(0,0,0,0.1);
+    }
+
+    .card.matched .card-back {
+      background-color: #e8f8f5;
+      border-color: var(--secondary-color);
+      opacity: 0.4;
+    }
+
+    .card-detail-box {
+      margin-top: 10px;
+      padding: 10px;
+      background-color: #fff9db;
+      border: 2px solid #f1c40f;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: bold;
+      text-align: center;
+      color: #333;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 모달 */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 340px;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+
+    .modal-content h3 { margin-top: 0; margin-bottom: 10px; }
+    .modal-content button { width: 100%; font-size: 13px; font-weight: bold; }
+
+    /* 랭킹 탭 */
+    .tab-buttons {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .tab-btn {
+      flex: 1;
+      background: #e0e0e0;
+      color: #333;
+      padding: 5px;
+    }
+    .tab-btn.active {
+      background: var(--primary-color);
+      color: white;
+      font-weight: bold;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 5px 3px;
+      text-align: center;
+    }
+
+    th { background-color: #f2f2f2; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 상단 로고 -->
+  <div class="signature-container">
+    by
+    <div class="logo-container">
+      <div class="logo-text">
+        <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+      </div>
+      <div class="sub-text">Desiring Angel Devil</div>
+    </div>
+  </div>
+
+  <!-- ==================== [1. 설정 화면] ==================== -->
+  <div id="settingsScreen">
+    <h1>🧠 카드 뒤집기 게임 설정</h1>
+
+    <!-- 주제 선택 -->
+    <div class="section">
+      <h3>1. 주제 선택</h3>
+      <div class="checkbox-group" id="categoryGroup"></div>
+    </div>
+
+    <!-- 모드 & 판 크기 & 매칭 방식 -->
+    <div class="section">
+      <h3>2. 게임 모드 및 옵션 선택</h3>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <div>
+          <label style="font-size: 12px; font-weight: bold;">게임 모드:</label><br>
+          <select id="gameMode" style="margin-top:3px;">
+            <option value="speedrun">⏱️ 스피드런 (전체 맞추기)</option>
+            <option value="timeattack">⏳ 타임어택 (60초 제한시간)</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight: bold;">매칭 방식:</label><br>
+          <select id="matchType" style="margin-top:3px;">
+            <option value="word-def">🔀 용어 - 뜻 매칭</option>
+            <option value="word-word">🔤 용어 - 용어 매칭</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight: bold;">판 크기:</label><br>
+          <select id="gridSize" style="margin-top:3px;">
+            <option value="4">4 × 4 (8쌍)</option>
+            <option value="6">6 × 6 (18쌍)</option>
+            <option value="8">8 × 8 (32쌍)</option>
+            <option value="10">10 × 10 (50쌍)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 직접 입력 / CSV -->
+    <div class="section">
+      <h3>3. 데이터 직접 입력 / CSV</h3>
+      <p style="font-size:11px; color:#666; margin-top:-3px; margin-bottom:3px;">
+        * 형식: <code>단어, 뜻</code> (뜻 미입력 시 단어끼리 매칭)
+      </p>
+      <textarea id="customText" placeholder="예시)&#10;유리수,분수꼴로 나타낼 수 있는 수&#10;피타고라스 정리"></textarea>
+      <div style="margin-top: 5px;">
+        <input type="file" id="csvFile" accept=".csv, .txt" style="display:none;" onchange="handleFile(this.files)">
+        <button onclick="document.getElementById('csvFile').click()">CSV 불러오기</button>
+        <button onclick="processCustomData(false)">[추가하기]</button>
+        <button onclick="processCustomData(true)" style="background-color: #e74c3c;">[새로넣기]</button>
+      </div>
+    </div>
+
+    <button class="btn-start" onclick="startGame()">게임 시작하기 🚀</button>
+
+    <!-- 랭킹 영역 -->
+    <div class="section" style="margin-top: 12px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="margin: 0;">🏆 명예의 전당 (랭킹)</h3>
+        <button onclick="clearRanking()" style="background-color: #95a5a6; font-size: 10px; padding: 3px 6px;">초기화</button>
+      </div>
+      <div class="tab-buttons" style="margin-top: 6px;">
+        <button class="tab-btn active" id="tabSpeedrun" onclick="switchRankingTab('speedrun')">스피드런 (시간)</button>
+        <button class="tab-btn" id="tabTimeattack" onclick="switchRankingTab('timeattack')">타임어택 (개수)</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>순위</th>
+            <th>이름</th>
+            <th>크기</th>
+            <th id="rankScoreHeader">기록</th>
+            <th>일시</th>
+          </tr>
+        </thead>
+        <tbody id="rankingTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== [2. 게임 화면] ==================== -->
+  <div id="gameScreen" style="display: none;">
+    <div class="game-header">
+      <button onclick="backToSettings()" style="background-color: #7f8c8d;">⚙️ 설정으로</button>
+      <button onclick="openRestartModal()" style="background-color: #f39c12; font-weight: bold;">🔄 바로 새로시작</button>
+      <div style="font-size: 12px; font-weight: bold;">
+        이름: <input type="text" id="playerName" value="학생1" style="width:60px; font-size:12px; padding:2px 4px;">
+      </div>
+    </div>
+
+    <div class="game-status">
+      <div>⏱️ <span id="timeLabel">시간</span>: <span id="timer" style="color:#e74c3c;">0</span>초</div>
+      <div>🎯 맞춘 쌍: <span id="matchCount">0</span> / <span id="totalPairs">0</span></div>
+    </div>
+
+    <!-- 카드 그리드 -->
+    <div id="gridContainer" class="grid-container"></div>
+
+    <!-- 하단 크게 보기 텍스트 창 -->
+    <div id="cardDetailBox" class="card-detail-box">
+      🔍 카드를 클릭하면 내용이 크게 표시됩니다.
+    </div>
+  </div>
+
+  <!-- ==================== [3. 새로시작 선택 모달] ==================== -->
+  <div id="restartModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <h3>🔄 게임 다시 시작</h3>
+      <p style="font-size: 12px; color: #666; margin-bottom: 12px;">어떤 방식으로 다시 시작하시겠습니까?</p>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <button onclick="restartGame(false)" style="background-color: #3498db; padding: 8px;">🔁 현재 단어 그대로 다시하기</button>
+        <button onclick="restartGame(true)" style="background-color: #2ecc71; padding: 8px;">🔀 새로운 단어 조합으로 다시하기</button>
+        <button onclick="closeRestartModal()" style="background-color: #95a5a6; padding: 6px; margin-top: 4px;">취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 1. 기본 제공 샘플 데이터
+const defaultData = [
+  // --- [수학 1학년] ---
+  { cat: "math1", word: "소수", def: "1보다 큰 자연수 중 1과 자신만을 약수로 가지는 수" },
+  { cat: "math1", word: "합성수", def: "1보다 큰 자연수 중 소수가 아닌 수" },
+  { cat: "math1", word: "거듭제곱", def: "같은 수나 문자를 여러 번 곱한 것" },
+  { cat: "math1", word: "밑", def: "거듭제곱에서 여러 번 곱하는 수나 문자" },
+  { cat: "math1", word: "지수", def: "거듭제곱에서 곱해진 개수를 나타내는 수" },
+  { cat: "math1", word: "소인수", def: "어떤 자연수의 약수 중 소수인 것" },
+  { cat: "math1", word: "소인수분해", def: "1보다 큰 자연수를 소수들의 곱으로 나타내는 것" },
+  { cat: "math1", word: "최대공약수", def: "공약수 중 가장 큰 수" },
+  { cat: "math1", word: "최소공배수", def: "공배수 중 0이 아닌 가장 작은 수" },
+  { cat: "math1", word: "서로소", def: "최대공약수가 1인 두 자연수" },
+  { cat: "math1", word: "정수", def: "양의 정수, 0, 음의 정수를 통틀어 이르는 말" },
+  { cat: "math1", word: "유리수", def: "분수 a/b(a,b는 정수, b≠0) 꼴로 나타낼 수 있는 수" },
+  { cat: "math1", word: "절댓값", def: "수직선 위에서 원점과 어떤 수에 대응하는 점 사이의 거리" },
+  { cat: "math1", word: "교환법칙", def: "두 수의 연산에서 순서를 바꾸어 계산해도 결과가 같은 법칙" },
+  { cat: "math1", word: "결합법칙", def: "세 수의 연산에서 묶는 순서를 바꾸어 계산해도 결과가 같은 법칙" },
+  { cat: "math1", word: "분배법칙", def: "두 수의 합에 어떤 수를 곱할 때 각각 곱하여 더하는 법칙" },
+  { cat: "math1", word: "동류항", def: "문자와 차수가 각각 같은 항" },
+  { cat: "math1", word: "일차방정식", def: "우변의 모든 항을 좌변으로 정리했을 때 (일차식)=0 꼴이 되는 방정식" },
+  { cat: "math1", word: "이항", def: "방정식의 한 변에 있는 항을 부호를 바꾸어 다른 변으로 옮기는 것" },
+  { cat: "math1", word: "좌표평면", def: "두 수직선이 점 O에서 수직으로 만날 때 만들어지는 평면" },
+
+  // --- [수학 2학년] ---
+  { cat: "math2", word: "순환소수", def: "소수점 아래의 어떤 자리부터 마디가 되풀이되는 무한소수" },
+  { cat: "math2", word: "순환마디", def: "순환소수에서 되풀이되는 숫자의 배열" },
+  { cat: "math2", word: "유한소수", def: "소수점 아래에 0이 아닌 숫자가 한정된 개수만큼 나타나는 소수" },
+  { cat: "math2", word: "무한소수", def: "소수점 아래에 0이 아닌 숫자가 끝없이 계속되는 소수" },
+  { cat: "math2", word: "지수법칙", def: "거듭제곱의 곱셈, 나눗셈 등에 관한 계산 법칙" },
+  { cat: "math2", word: "단항식", def: "수나 문자의 곱으로만 이루어진 식" },
+  { cat: "math2", word: "다항식", def: "하나 이상의 단항식의 합으로 이루어진 식" },
+  { cat: "math2", word: "부등식", def: "부호 (<, >, ≤, ≥)를 사용하여 수나 식의 대소 관계를 나타낸 식" },
+  { cat: "math2", word: "연립방정식", def: "미지수가 2개 이상인 일차방정식을 묶어 놓은 것" },
+  { cat: "math2", word: "가감법", def: "두 방정식을 더하거나 빼서 한 미지수를 없애는 방법" },
+  { cat: "math2", word: "대입법", def: "한 방정식을 한 미지수에 대해 정리하여 다른 방정식에 대입하는 방법" },
+  { cat: "math2", word: "일차함수", def: "y = ax + b (a≠0) 꼴로 나타내어지는 함수" },
+  { cat: "math2", word: "기울기", def: "일차함수에서 x의 값의 증가량에 대한 y의 값의 증가량의 비율" },
+  { cat: "math2", word: "x절편", def: "그래프가 x축과 만나는 점의 x좌표" },
+  { cat: "math2", word: "y절편", def: "그래프가 y축과 만나는 점의 y좌표" },
+  { cat: "math2", word: "이등변삼각형", def: "두 변의 길이가 같은 삼각형" },
+  { cat: "math2", word: "외심", def: "삼각형의 세 변의 수직이등분선의 교점 (외접원의 중심)" },
+  { cat: "math2", word: "내심", def: "삼각형의 세 내각의 이등분선의 교점 (내접원의 중심)" },
+  { cat: "math2", word: "닮음", def: "한 도형을 일정 비율로 확대하거나 축소한 도형" },
+  { cat: "math2", word: "평행사변형", def: "두 쌍의 대변이 각각 평행한 사각형" },
+
+  // --- [수학 3학년] ---
+  { cat: "math3", word: "제곱근", def: "어떤 수 x를 제곱하여 a가 될 때 x를 a의 이것이라 함" },
+  { cat: "math3", word: "피타고라스 정리", def: "직각삼각형에서 직각을 낀 두 변의 제곱의 합은 비스듬한 변의 제곱과 같다" },
+  { cat: "math3", word: "무리수", def: "유리수가 아닌 수 (순환하지 않는 무한소수)" },
+  { cat: "math3", word: "실수", def: "유리수와 무리수를 통틀어 이르는 말" },
+  { cat: "math3", word: "분모의 유리화", def: "분모가 무리수일 때 분모를 유리수로 바꾸는 것" },
+  { cat: "math3", word: "인수분해", def: "하나의 다항식을 두 개 이상의 다항식의 곱으로 나타내는 것" },
+  { cat: "math3", word: "완전제곱식", def: "다항식의 제곱으로 이루어진 식" },
+  { cat: "math3", word: "이차방정식", def: "ax² + bx + c = 0 (a≠0) 꼴로 정리되는 방정식" },
+  { cat: "math3", word: "근의 공식", def: "이차방정식의 해를 계수 a, b, c로 나타낸 공식" },
+  { cat: "math3", word: "중근", def: "이차방정식의 두 해가 서로 중복되어 같은 해" },
+  { cat: "math3", word: "판별식", def: "이차방정식 근의 개수를 판별하는 식 (D = b² - 4ac)" },
+  { cat: "math3", word: "이차함수", def: "y = ax² + bx + c (a≠0) 꼴로 나타내어지는 함수" },
+  { cat: "math3", word: "포물선", def: "이차함수의 그래프 형태인 대칭 곡선" },
+  { cat: "math3", word: "꼭짓점", def: "포물선과 대칭축이 만나는 점" },
+  { cat: "math3", word: "삼각비", def: "직각삼각형에서 두 변의 길이의 비 (sin, cos, tan)" },
+  { cat: "math3", word: "사인(sin)", def: "직각삼각형에서 빗변 분의 높이의 비" },
+  { cat: "math3", word: "코사인(cos)", def: "직각삼각형에서 빗변 분의 밑변의 비" },
+  { cat: "math3", word: "탄젠트(tan)", def: "직각삼각형에서 밑변 분의 높이의 비" },
+  { cat: "math3", word: "원주각", def: "원에서 한 호에 대한 원주 위의 점에서의 각" },
+  { cat: "math3", word: "중심각", def: "원에서 한 호에 대한 원의 중심에서의 각" },
+
+  // --- [국어 1학년] ---
+  { cat: "kor1", word: "비유", def: "어떤 현상이나 사물을 다른 사물에 빗대어 표현함" },
+  { cat: "kor1", word: "직유법", def: "'~같이', '~처럼' 등을 사용하여 직접 빗대는 방법" },
+  { cat: "kor1", word: "은유법", def: "'A는 B이다' 형태로 암시적으로 빗대는 방법" },
+  { cat: "kor1", word: "의인법", def: "사람이 아닌 것을 사람처럼 표현하는 방법" },
+  { cat: "kor1", word: "품사", def: "단어를 문법적 성질에 따라 나눈 갈래" },
+  { cat: "kor1", word: "체언", def: "문장에서 주어, 목적어 등의 역할을 하는 단어군 (명사, 대명사, 수사)" },
+  { cat: "kor1", word: "명사", def: "사람이나 사물의 이름을 나타내는 단어" },
+  { cat: "kor1", word: "대명사", def: "사람, 사물, 장소의 이름을 대신하여 가리키는 단어" },
+  { cat: "kor1", word: "수사", def: "수량이나 순서를 나타내는 단어" },
+  { cat: "kor1", word: "용언", def: "문장에서 주어를 서술하는 기능을 하는 단어군 (동사, 형용사)" },
+  { cat: "kor1", word: "동사", def: "사람이나 사물의 움직임이나 작용을 나타내는 단어" },
+  { cat: "kor1", word: "형용사", def: "사람이나 사물의 상태나 성질을 나타내는 단어" },
+  { cat: "kor1", word: "수식언", def: "다른 단어를 꾸며 주는 단어군 (관형사, 부사)" },
+  { cat: "kor1", word: "관형사", def: "체언 앞에 위치하여 체언을 꾸며 주는 단어" },
+  { cat: "kor1", word: "부사", def: "주로 용언이나 다른 부사를 꾸며 주는 단어" },
+  { cat: "kor1", word: "관계언", def: "단어 사이의 문법적 관계를 나타내는 단어 (조사)" },
+  { cat: "kor1", word: "독립언", def: "다른 단어와 직접적인 관계없이 쓰이는 단어 (감탄사)" },
+  { cat: "kor1", word: "어휘", def: "일정한 범위에서 쓰이는 단어의 수용 집합" },
+  { cat: "kor1", word: "공감적 듣기", def: "상대방의 처지에서 마음을 이해하며 듣는 태도" },
+  { cat: "kor1", word: "요약하기", def: "글의 핵심 내용을 한눈에 알아보기 쉽게 간추리는 것" },
+
+  // --- [국어 2학년] ---
+  { cat: "kor2", word: "음운", def: "단어의 뜻을 구별해 주는 소리의 가장 작은 단위" },
+  { cat: "kor2", word: "자음", def: "발음할 때 목이나 입안에서 장애를 받고 나오는 소리" },
+  { cat: "kor2", word: "모음", def: "발음할 때 장애를 받지 않고 나오는 소리" },
+  { cat: "kor2", word: "음운 변동", def: "발음을 편리하게 하려고 발음이 변하는 현상" },
+  { cat: "kor2", word: "교체", def: "한 음운이 다른 음운으로 바뀌는 현상" },
+  { cat: "kor2", word: "탈락", def: "두 음운 중 하나가 사라지는 현상" },
+  { cat: "kor2", word: "첨가", def: "없던 음운이 새로 붙는 현상" },
+  { cat: "kor2", word: "축약", def: "두 음운이 합쳐져 제3의 음운이 되는 현상" },
+  { cat: "kor2", word: "한글 창제 원리", def: "상형의 원리와 가획의 원리에 기초하여 만들어짐" },
+  { cat: "kor2", word: "서정 갈래", def: "개인의 정서나 생각을 운율 있는 언어로 표현하는 문학" },
+  { cat: "kor2", word: "서사 갈래", def: "어떤 인물과 사건의 이야기를 전개하는 문학 (소설 등)" },
+  { cat: "kor2", word: "극 갈래", def: "인물의 행동과 대사를 통해 사건을 직접 보여주는 문학" },
+  { cat: "kor2", word: "교술 갈래", def: "글쓴이가 경험하거나 느낀 점을 기록한 문학 (수필 등)" },
+  { cat: "kor2", word: "운율", def: "시를 읽을 때 느껴지는 말의 가락이나 느낌" },
+  { cat: "kor2", word: "복선", def: "앞으로 일어날 사건을 암시하는 장치" },
+  { cat: "kor2", word: "갈등", def: "인물 내부 또는 인물 간의 대립과 충돌" },
+  { cat: "kor2", word: "시점", def: "소설에서 서술자가 사건을 바라보는 관점" },
+  { cat: "kor2", word: "주제", def: "글쓴이가 작품을 통해 전달하고자 하는 핵심 생각" },
+  { cat: "kor2", word: "매체", def: "정보를 전달하고 교환하는 수단이나 도구" },
+  { cat: "kor2", word: "설명문", def: "어떤 사실이나 지식을 알기 쉽게 풀어서 쓴 글" },
+
+  // --- [국어 3학년] ---
+  { cat: "kor3", word: "통일성", def: "글의 모든 내용이 하나의 주제로 집중되는 성질" },
+  { cat: "kor3", word: "응집성", def: "글의 문장들이 문법적으로 긴밀하게 연결되는 성질" },
+  { cat: "kor3", word: "문장 성분", def: "문장 안에서 단어가 수행하는 기능" },
+  { cat: "kor3", word: "주어", def: "문장에서 동작이나 상태의 주체가 되는 성분" },
+  { cat: "kor3", word: "서술어", def: "주어의 동작, 상태, 성질 등을 풀이하는 성분" },
+  { cat: "kor3", word: "목적어", def: "타동사의 동작이나 행위의 대상이 되는 성분" },
+  { cat: "kor3", word: "보어", def: "'되다', '아니다' 앞에 와서 부족한 의미를 보충하는 성분" },
+  { cat: "kor3", word: "관형어", def: "체언을 꾸며 주는 문장 성분" },
+  { cat: "kor3", word: "부사어", def: "용언이나 문장 전체를 꾸며 주는 문장 성분" },
+  { cat: "kor3", word: "독립어", def: "다른 성분과 직접적인 관련이 없는 독립된 성분" },
+  { cat: "kor3", word: "홑문장", def: "주어와 서술어의 관계가 한 번만 나타나는 문장" },
+  { cat: "kor3", word: "겹문장", def: "주어와 서술어의 관계가 두 번 이상 나타나는 문장" },
+  { cat: "kor3", word: "아는문장", def: "다른 문장을 자신의 문장 성분으로 안고 있는 문장" },
+  { cat: "kor3", word: "이어진문장", def: "두 개 이상의 홑문장이 연결 어미로 연결된 문장" },
+  { cat: "kor3", word: "논설문", def: "자신의 주장이나 의견을 논리적으로 설득하는 글" },
+  { cat: "kor3", word: "주장", def: "어떤 문제에 대한 자신의 의견이나 견해" },
+  { cat: "kor3", word: "근거", def: "주장을 뒷받침하는 타당한 이유나 자료" },
+  { cat: "kor3", word: "타당성", def: "주장이 이치에 맞고 합리적인 정도" },
+  { cat: "kor3", word: "신뢰성", def: "자료나 정보가 믿을 만한 정도" },
+  { cat: "kor3", word: "논증", def: "근거를 바탕으로 주장의 정당성을 증명하는 과정" },
+
+  // --- [역사 1학년] ---
+  { cat: "his1", word: "구석기 시대", def: "뗀석기를 사용하며 狩獵과 채집 생활을 하던 시대" },
+  { cat: "his1", word: "신석기 시대", def: "간석기와 빗살무늬토기를 사용하고 농경을 시작한 시대" },
+  { cat: "his1", word: "청동기 시대", def: "고인돌과 비파형 동검을 사용하며 계급이 발생한 시대" },
+  { cat: "his1", word: "고조선", def: "단군왕검이 세운 우리나라 최초의 국가" },
+  { cat: "his1", word: "삼국 시대", def: "고구려, 백제, 신라가 경쟁하며 발전한 시대" },
+  { cat: "his1", word: "광개토대왕", def: "고구려의 영토를 크게 넓힌 제19대 왕" },
+  { cat: "his1", word: "무령왕릉", def: "백제의 벽돌무덤으로 중국 및 왜와의 교류를 보여줌" },
+  { cat: "his1", word: "진흥왕", def: "신라의 영토를 대폭 확장하고 단양 적성비 등을 세운 왕" },
+  { cat: "his1", word: "삼국통일", def: "신라가 나당연합을 통해 삼국을 하나로 묶은 사건" },
+  { cat: "his1", word: "발해", def: "대조영이 고구려 계승을 표방하며 세운 북방의 국가" },
+  { cat: "his1", word: "해동성국", def: "'동쪽의 번성한 나라'라는 뜻으로 발해의 전성기 별칭" },
+  { cat: "his1", word: "골품제", def: "신라의 신분 제도로 관직 진출과 생활을 규제함" },
+  { cat: "his1", word: "화랑도", def: "신라의 청소년 수련 단체로 삼국통일의 원동력" },
+  { cat: "his1", word: "불국사", def: "신라 경덕왕 때 김대성이 창건한 대표적 사찰" },
+  { cat: "his1", word: "석굴암", def: "신라인들의 뛰어난 건축 및 조각 기술이 집약된 석굴" },
+  { cat: "his1", word: "팔만대장경", def: "고려가 몽골의 침입을 부처의 힘으로 막고자 만든 대장경" },
+  { cat: "his1", word: "고려", def: "왕건이 송악에 도읍을 정하고 세운 국가" },
+  { cat: "his1", word: "광종", def: "노비안검법과 과거제를 실시하여 왕권을 강화한 고려 왕" },
+  { cat: "his1", word: "성종", def: "최승로의 시무 28조를 받아들여 유교적 정치 기반 마련" },
+  { cat: "his1", word: "서희", def: "거란의 1차 침입 시 외교 담판으로 강동 6주를 획득한 인물" },
+
+  // --- [역사 2학년] ---
+  { cat: "his2", word: "조선", def: "태조 이성계가 한양에 도읍을 정하고 세운 유교 국가" },
+  { cat: "his2", word: "세종대왕", def: "훈민정음을 창제하고 과학 기술을 크게 발전시킨 왕" },
+  { cat: "his2", word: "훈민정음", def: "세종대왕이 창제한 우리나라의 독창적인 문자" },
+  { cat: "his2", word: "집현전", def: "세종 때 학문 연구와 정책 자문을 위해 설치한 기관" },
+  { cat: "his2", word: "삼사", def: "조선 시대 사헌부, 사간원, 홍문관을 합쳐 부르는 말" },
+  { cat: "his2", word: "붕당", def: "정치적 의리나 학문에 따라 갈라진 정치 세력 집단" },
+  { cat: "his2", word: "임진왜란", def: "1592년 일본이 조선을 침략하여 일어난 7년간의 전쟁" },
+  { cat: "his2", word: "이순신", def: "한산도대첩, 명량대첩 등에서 승리하여 바다를 지킨 장군" },
+  { cat: "his2", word: "병자호란", def: "1636년 청나라가 조선을 침략하여 일어난 전쟁" },
+  { cat: "his2", word: "대동법", def: "특산물 대신 쌀, 베, 돈으로 공물을 납부하게 한 제도" },
+  { cat: "his2", word: "영조", def: "탕평책을 실시하고 균역법을 제정하여 민생을 안정시킨 왕" },
+  { cat: "his2", word: "정조", def: "규장각을 설치하고 화성을 건설하여 개혁 정치를 펼친 왕" },
+  { cat: "his2", word: "탕평책", def: "영조와 정조가 붕당 정치의 폐단을 막기 위해 실시한 정책" },
+  { cat: "his2", word: "실학", def: "조선 후기 사회의 모순을 해결하기 위해 나타난 실용적 학문" },
+  { cat: "his2", word: "정약용", def: "실학을 집대성하고 '목민심서' 등을 저술한 학자" },
+  { cat: "his2", word: "김정호", def: "우리나라 전국 지도인 '대동여지도'를 제작한 인물" },
+  { cat: "his2", word: "세도 정치", def: "왕의 외척 가문이 권력을 독점하여 국정을 어지럽힌 정치" },
+  { cat: "his2", word: "동학", def: "최제우가 인내천 사상을 바탕으로 창시한 민족 종교" },
+  { cat: "his2", word: "농민 봉기", def: "조선 후기 세도 정치와 삼정의 문란에 저항하여 일어난 운동" },
+  { cat: "his2", word: "흥선대원군", def: "고종의 아버지로 통상 수교 거부 정책을 펼친 인물" },
+
+  // --- [역사 3학년] ---
+  { cat: "his3", word: "강화도 조약", def: "1876년 일본과 체결한 최초의 근대적 불평등 조약" },
+  { cat: "his3", word: "갑신정변", def: "1884년 김옥균 등 개화파가 일으킨 근대적 정변" },
+  { cat: "his3", word: "동학 농민 운동", def: "1894년 반봉건, 반외세를 내세우며 일어난 농민 운동" },
+  { cat: "his3", word: "갑오개혁", def: "1894년 신분제 폐지 등 사회 전반을 혁신한 근대적 개혁" },
+  { cat: "his3", word: "대한제국", def: "1897년 고종 황제가 선포한 자주독립 국가" },
+  { cat: "his3", word: "을사늑약", def: "1905년 일제가 대한제국의 외교권을 강탈한 불평등 조약" },
+  { cat: "his3", word: "국채보상운동", def: "1907년 일본에 진 빚을 갚아 국권을 회복하고자 한 운동" },
+  { cat: "his3", word: "3·1 운동", def: "1919년 일제 식민 지배에 맞서 일어난 전 민족적 독립운동" },
+  { cat: "his3", word: "대한민국 임시 정부", def: "3·1 운동 직후 상하이에 수립된 민주 공화제 정부" },
+  { cat: "his3", word: "윤봉길", def: "상하이 홍커우 공원에서 일제 요인들에게 폭탄을 던진 의사" },
+  { cat: "his3", word: "봉오동 전투", def: "홍범도 장군이 이끄는 독립군이 일제에 큰 승리를 거둔 전투" },
+  { cat: "his3", word: "청산리 대첩", def: "김좌진 장군의 북로군정서 등이 일제 대군을 격파한 전투" },
+  { cat: "his3", word: "민족 말살 통치", def: "1930년대 이후 일제가 우리 민족성을 말살하려 한 정책" },
+  { cat: "his3", word: "8·15 광복", def: "1945년 우리나라가 일제의 강점에서 벗어나 빛을 되찾은 날" },
+  { cat: "his3", word: "6·25 전쟁", def: "1950년 북한의 남침으로 시작된 민족의 비극적 전쟁" },
+  { cat: "his3", word: "4·19 혁명", def: "1960년 부정선거에 맞서 학생과 시민들이 일으킨 민주 혁명" },
+  { cat: "his3", word: "5·18 민주화 운동", def: "1980년 광주에서 신군부에 맞서 민주주의를 요구한 운동" },
+  { cat: "his3", word: "6월 민주 항쟁", def: "1987년 대통령 직선제 개헌을 이끌어낸 전국적 민주화 운동" },
+  { cat: "his3", word: "남북 정상 회담", def: "남한과 북한의 정상들이 만나 평화와 교류를 논의한 회담" },
+  { cat: "his3", word: "경제 개발 계획", def: "1960년대 이후 추진된 국가 주도의 경제 발전 계획" }
+];
+
+const categoryNames = {
+  "math1": "수학 1학년", "math2": "수학 2학년", "math3": "수학 3학년",
+  "kor1": "국어 1학년", "kor2": "국어 2학년", "kor3": "국어 3학년",
+  "his1": "역사 1학년", "his2": "역사 2학년", "his3": "역사 3학년"
+};
+
+let activeWordPool = [];
+let currentSelectedItems = [];
+let gameCards = [];
+let flippedCards = [];
+let matchedPairs = 0;
+let totalPairs = 0;
+let timerInterval = null;
+let secondsRemaining = 0;
+let secondsElapsed = 0;
+let currentMode = 'speedrun';
+let currentRankTab = 'speedrun';
+
+window.onload = function() {
+  initCategories();
+  filterDefaultData();
+  renderRanking();
+
+  window.addEventListener('resize', () => {
+    if (document.getElementById('gameScreen').style.display !== 'none') {
+      const size = parseInt(document.getElementById('gridSize').value);
+      renderBoard(size);
+    }
+  });
+};
+
+function initCategories() {
+  const container = document.getElementById('categoryGroup');
+  container.innerHTML = '';
+  for (let key in categoryNames) {
+    const isChecked = key.startsWith('math') ? 'checked' : '';
+    const label = document.createElement('label');
+    label.innerHTML = `
+      <input type="checkbox" value="${key}" ${isChecked} onchange="filterDefaultData()">
+      <span>${categoryNames[key]}</span>
+    `;
+    container.appendChild(label);
+  }
+}
+
+function filterDefaultData() {
+  const checkboxes = document.querySelectorAll('#categoryGroup input:checked');
+  const selectedCats = Array.from(checkboxes).map(cb => cb.value);
+  activeWordPool = defaultData.filter(item => selectedCats.includes(item.cat));
+}
+
+function processCustomData(isOverwrite) {
+  const text = document.getElementById('customText').value.trim();
+  if (!text && isOverwrite) {
+    alert("입력된 내용이 없어 기존 데이터를 유지합니다.");
+    return;
+  }
+
+  const lines = text.split('\n');
+  const parsedItems = [];
+
+  lines.forEach(line => {
+    if (!line.trim()) return;
+    const parts = line.split(',');
+    const word = parts[0].trim();
+    const def = parts[1] ? parts[1].trim() : word; 
+    if (word) {
+      parsedItems.push({ cat: "custom", word: word, def: def });
+    }
+  });
+
+  if (isOverwrite) {
+    activeWordPool = parsedItems;
+    document.querySelectorAll('#categoryGroup input').forEach(cb => cb.checked = false);
+    alert(`기존 데이터를 지우고 총 ${parsedItems.length}개의 데이터로 새로 설정했습니다.`);
+  } else {
+    activeWordPool = activeWordPool.concat(parsedItems);
+    alert(`기존 선택 데이터에 ${parsedItems.length}개의 새로운 데이터를 추가했습니다. (총 ${activeWordPool.length}개)`);
+  }
+  document.getElementById('customText').value = '';
+}
+
+function handleFile(files) {
+  if (files.length === 0) return;
+  const file = files[0];
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    document.getElementById('customText').value = e.target.result;
+    alert("파일을 불러왔습니다. [추가하기] 또는 [새로넣기]를 눌러 적용하세요.");
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function startGame() {
+  const gridSize = parseInt(document.getElementById('gridSize').value);
+  totalPairs = (gridSize * gridSize) / 2;
+
+  if (activeWordPool.length < totalPairs) {
+    alert(`단어가 부족합니다!\n- 필요한 쌍: ${totalPairs}개\n- 현재 단어: ${activeWordPool.length}개\n\n주제를 더 선택하거나 단어를 추가하세요.`);
+    return;
+  }
+
+  currentMode = document.getElementById('gameMode').value;
+
+  let shuffledPool = [...activeWordPool].sort(() => 0.5 - Math.random());
+  currentSelectedItems = shuffledPool.slice(0, totalPairs);
+
+  setupGameCardsAndStart(gridSize);
+}
+
+// 💡 매칭 방식 선택 (용어-뜻 vs 용어-용어) 적용
+function setupGameCardsAndStart(gridSize) {
+  const matchType = document.getElementById('matchType').value;
+  gameCards = [];
+
+  currentSelectedItems.forEach((item, index) => {
+    gameCards.push({ id: index, text: item.word, type: 'word' });
+    if (matchType === 'word-word') {
+      // '용어-용어' 매칭 모드일 경우 두 번째 카드에도 word 사용
+      gameCards.push({ id: index, text: item.word, type: 'word' });
+    } else {
+      // '용어-뜻' 매칭 모드일 경우 def 사용
+      gameCards.push({ id: index, text: item.def, type: 'def' });
+    }
+  });
+
+  gameCards.sort(() => 0.5 - Math.random());
+
+  document.getElementById('settingsScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+
+  renderBoard(gridSize);
+
+  document.getElementById('totalPairs').innerText = totalPairs;
+  document.getElementById('matchCount').innerText = '0';
+  document.getElementById('cardDetailBox').innerText = "🔍 카드를 클릭하면 내용이 크게 표시됩니다.";
+
+  matchedPairs = 0;
+  flippedCards = [];
+
+  clearInterval(timerInterval);
+  if (currentMode === 'speedrun') {
+    document.getElementById('timeLabel').innerText = '경과 시간';
+    secondsElapsed = 0;
+    document.getElementById('timer').innerText = secondsElapsed;
+    timerInterval = setInterval(() => {
+      secondsElapsed++;
+      document.getElementById('timer').innerText = secondsElapsed;
+    }, 1000);
+  } else {
+    document.getElementById('timeLabel').innerText = '남은 시간';
+    secondsRemaining = 60;
+    document.getElementById('timer').innerText = secondsRemaining;
+    timerInterval = setInterval(() => {
+      secondsRemaining--;
+      document.getElementById('timer').innerText = secondsRemaining;
+      if (secondsRemaining <= 0) {
+        clearInterval(timerInterval);
+        setTimeout(() => {
+          alert(`⏰ 시간 종료!\n시간 내에 총 ${matchedPairs}쌍을 맞췄습니다!`);
+          saveRanking();
+          backToSettings();
+        }, 300);
+      }
+    }, 1000);
+  }
+}
+
+function openRestartModal() {
+  document.getElementById('restartModal').style.display = 'flex';
+}
+
+function closeRestartModal() {
+  document.getElementById('restartModal').style.display = 'none';
+}
+
+function restartGame(isNewWords) {
+  closeRestartModal();
+  const gridSize = parseInt(document.getElementById('gridSize').value);
+
+  if (isNewWords) {
+    startGame();
+  } else {
+    setupGameCardsAndStart(gridSize);
+  }
+}
+
+function backToSettings() {
+  clearInterval(timerInterval);
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('settingsScreen').style.display = 'block';
+  renderRanking();
+}
+
+function renderBoard(size) {
+  const container = document.getElementById('gridContainer');
+  container.innerHTML = '';
+  container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+
+  const headerHeight = 170;
+  const availableHeight = window.innerHeight - headerHeight;
+  const availableWidth = Math.min(window.innerWidth - 30, 850);
+
+  const boardSize = Math.min(availableWidth, availableHeight);
+  const gapTotal = (size - 1) * 4;
+  const cardPixelSize = Math.floor((boardSize - gapTotal) / size);
+
+  gameCards.forEach((cardData, index) => {
+    const cardEl = document.createElement('div');
+    cardEl.className = 'card';
+    cardEl.style.width = cardPixelSize + 'px';
+    cardEl.style.height = cardPixelSize + 'px';
+    cardEl.dataset.index = index;
+
+    const fontSize = getCalculatedFontSize(cardPixelSize, cardData.text.length);
+
+    cardEl.innerHTML = `
+      <div class="card-inner">
+        <div class="card-front" style="font-size: ${Math.max(10, cardPixelSize * 0.35)}px;">?</div>
+        <div class="card-back" style="font-size: ${fontSize};">${cardData.text}</div>
+      </div>
+    `;
+
+    cardEl.addEventListener('click', () => flipCard(cardEl, cardData));
+    container.appendChild(cardEl);
+  });
+}
+
+function getCalculatedFontSize(cardPixelSize, textLen) {
+  let baseRatio = cardPixelSize / 4.8;
+  if (textLen > 30) baseRatio *= 0.65;
+  else if (textLen > 15) baseRatio *= 0.8;
+  return Math.max(6.5, baseRatio) + 'px';
+}
+
+function flipCard(cardEl, cardData) {
+  if (cardEl.classList.contains('flipped') || 
+      cardEl.classList.contains('matched') || 
+      flippedCards.length >= 2) {
+    return;
+  }
+
+  const detailBox = document.getElementById('cardDetailBox');
+  detailBox.innerText = `💡 ${cardData.text}`;
+
+  cardEl.classList.add('flipped');
+  flippedCards.push({ element: cardEl, data: cardData });
+
+  if (flippedCards.length === 2) {
+    checkMatch();
+  }
+}
+
+function checkMatch() {
+  const [card1, card2] = flippedCards;
+
+  if (card1.data.id === card2.data.id && card1.element !== card2.element) {
+    setTimeout(() => {
+      card1.element.classList.add('matched');
+      card2.element.classList.add('matched');
+      matchedPairs++;
+      document.getElementById('matchCount').innerText = matchedPairs;
+      flippedCards = [];
+
+      if (currentMode === 'speedrun' && matchedPairs === totalPairs) {
+        clearInterval(timerInterval);
+        setTimeout(() => {
+          alert(`🎉 축하합니다! 모든 카드를 맞췄습니다.\n⏱️ 소요 시간: ${secondsElapsed}초`);
+          saveRanking();
+          backToSettings();
+        }, 300);
+      }
+    }, 300);
+  } else {
+    setTimeout(() => {
+      card1.element.classList.remove('flipped');
+      card2.element.classList.remove('flipped');
+      flippedCards = [];
+    }, 800);
+  }
+}
+
+function saveRanking() {
+  const name = document.getElementById('playerName').value.trim() || '익명';
+  const size = document.getElementById('gridSize').value;
+  const sizeText = `${size}×${size}`;
+  const now = new Date();
+  const dateStr = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  const storageKey = currentMode === 'speedrun' ? 'rank_speedrun' : 'rank_timeattack';
+  const ranking = JSON.parse(localStorage.getItem(storageKey) || '[]');
+
+  if (currentMode === 'speedrun') {
+    ranking.push({ name, sizeText, score: secondsElapsed, date: dateStr });
+    ranking.sort((a, b) => a.score - b.score);
+  } else {
+    ranking.push({ name, sizeText, score: matchedPairs, date: dateStr });
+    ranking.sort((a, b) => b.score - a.score);
+  }
+
+  localStorage.setItem(storageKey, JSON.stringify(ranking.slice(0, 10)));
+}
+
+function switchRankingTab(mode) {
+  currentRankTab = mode;
+  document.getElementById('tabSpeedrun').classList.toggle('active', mode === 'speedrun');
+  document.getElementById('tabTimeattack').classList.toggle('active', mode === 'timeattack');
+  document.getElementById('rankScoreHeader').innerText = mode === 'speedrun' ? '소요 시간' : '맞춘 개수';
+  renderRanking();
+}
+
+function renderRanking() {
+  const storageKey = currentRankTab === 'speedrun' ? 'rank_speedrun' : 'rank_timeattack';
+  const ranking = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  const tbody = document.getElementById('rankingTable');
+  tbody.innerHTML = '';
+
+  if (ranking.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5">기록이 없습니다.</td></tr>`;
+    return;
+  }
+
+  ranking.forEach((rank, idx) => {
+    const tr = document.createElement('tr');
+    const unit = currentRankTab === 'speedrun' ? '초' : '개';
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td>${rank.name}</td>
+      <td>${rank.sizeText}</td>
+      <td><strong>${rank.score}</strong>${unit}</td>
+      <td>${rank.date}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function clearRanking() {
+  if (confirm("현재 탭의 랭킹을 초기화하시겠습니까?")) {
+    const storageKey = currentRankTab === 'speedrun' ? 'rank_speedrun' : 'rank_timeattack';
+    localStorage.removeItem(storageKey);
+    renderRanking();
+  }
+}
+</script>
+
+</body>
+</html>

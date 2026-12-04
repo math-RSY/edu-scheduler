@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>할리(Emoji)갈리 by (D.A.D.) </title>
+    <style>
+        :root { 
+            --bg-color: #2c3e50; 
+            --card-w: 120px; 
+            --card-h: 160px; 
+            --header-h: 60px;
+        }
+        body { margin: 0; padding: 0; background: radial-gradient(circle at center, #27ae60, #145a32); font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; overflow: hidden; touch-action: none; color: white; user-select: none; -webkit-user-select: none; height: 100vh; width: 100vw; }
+        
+        #ui-safe-zone {
+            position: fixed; top: 0; left: 0; width: 100%; height: var(--header-h);
+            background: rgba(0, 0, 0, 0.4); border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+            z-index: 6000; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 15px; box-sizing: border-box; backdrop-filter: blur(5px);
+        }
+
+        /* 로고 */
+        .header-logo { display: flex; align-items: center; gap: 10px; }
+        .dad-wrapper { display: flex; align-items: center; justify-content: center; transform-origin: left center; transform: scale(0.35); pointer-events: none; width: 100px; height: 50px; }
+        .signature-container { display: flex; align-items: center; color: #DDD; font-size: 16px; font-weight: bold; font-family: Georgia, serif; white-space: nowrap; }
+        .logo-container { background-color: #000; border: 1px solid #1a1a1a; display: inline-flex; flex-direction: column; justify-content: center; align-items: center; padding: 0px 5px; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); }
+        .logo-text { font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; }
+        .initial { letter-spacing: 12px; display: inline-block; margin-right: -13px; }
+        .dot { margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1; }
+        .sub-text { font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; margin-bottom: 0; line-height: 1; }
+
+        .header-controls { display: flex; gap: 15px; align-items: center; }
+        .icon-btn { background: none; border: 2px solid rgba(255,255,255,0.3); color: white; width: 36px; height: 36px; border-radius: 50%; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+        /* 설정 및 결과 */
+        #setup-screen, #winner-screen { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 7000; display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(5px); }
+        .setting-section { margin-top: 25px; text-align: center; }
+        .setting-label { color: #f1c40f; font-weight: bold; margin-bottom: 10px; display: block; font-size: 1.1rem; }
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-bottom: 15px; }
+        .start-btn { padding: 12px 30px; font-size: 1.1rem; border-radius: 50px; background: #ecf0f1; color: #333; font-weight: bold; border:none; cursor:pointer; }
+        .target-btn { width: 50px; height: 50px; border-radius: 50%; background: #34495e; color: #95a5a6; font-weight: bold; border: 2px solid #34495e; cursor:pointer; }
+        .target-btn.selected { background: #f1c40f; color: #2c3e50; border-color: #fff; transform: scale(1.1); }
+
+        .player-info {
+            position: absolute; top: -35px; left: 50%; transform: translateX(-50%);
+            font-size: 0.85rem; font-weight: 900; color: #000; white-space: nowrap; z-index: 10;
+        }
+
+        #center-pivot { position: fixed; top: calc(50% + (var(--header-h) / 2)); left: 50%; width: 0; height: 0; z-index: 1000; }
+        .player-slot { 
+            position: absolute; width: var(--card-w); height: var(--card-h);
+            margin-left: calc(var(--card-w) / -2); margin-top: calc(var(--card-h) / -2);
+            left: 0; top: 0; display: none; flex-direction: column; align-items: center; justify-content: center; 
+        }
+        
+        .turn-box { position: absolute; width: 100%; height: 100%; border-radius: 15px; display: none; box-shadow: 0 0 0 5px #ffeb3b, 0 0 30px #ffeb3b; animation: pulseBorder 1.5s infinite; }
+        .active-turn .turn-box { display: block; }
+        @keyframes pulseBorder { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
+
+        .deck { 
+            position: absolute; width: 60px; height: 90px; 
+            background: linear-gradient(135deg, #c0392b 0%, #8e44ad 100%); 
+            border-radius: 8px; border: 2px solid #f1c40f; 
+            display: flex; align-items: center; justify-content: center; 
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4); transform: translate(0, -20px); 
+        }
+        .deck::after { content: "🃏"; opacity: 0.4; font-size: 2rem; color: white; }
+        .deck.stacked { box-shadow: 2px 2px 0 #b33939, 4px 4px 0 #a32929, 6px 6px 10px rgba(0,0,0,0.5); }
+
+        .open-card { 
+            width: 100px; height: 140px; background: white; border-radius: 12px; 
+            padding: 12px; box-sizing: border-box; box-shadow: 0 5px 15px rgba(0,0,0,0.3); 
+            position: relative; z-index: 2; display: grid; border: 1px solid #ddd; place-items: center;
+        }
+        .fruit-emoji { font-size: 1.7rem; line-height: 1; }
+        
+        /* 레이아웃 정의 */
+        .layout-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+        .layout-2 { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+        .layout-3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
+        .layout-3 :nth-child(1) { grid-column: 2; grid-row: 1; }
+        .layout-3 :nth-child(2) { grid-column: 1; grid-row: 2; }
+        .layout-3 :nth-child(3) { grid-column: 2; grid-row: 3; }
+        .layout-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+        .layout-5 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
+        .layout-5 :nth-child(3) { grid-column: 1 / span 2; }
+
+        .table-count-badge {
+            position: absolute; top: 6px; right: 6px; background: #e74c3c; color: white; 
+            min-width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
+            border-radius: 5px; font-size: 0.7rem; font-weight: bold; z-index: 10;
+        }
+
+        #bell-visual-container { 
+            position: fixed; top: calc(50% + (var(--header-h) / 2)); left: 50%; 
+            transform: translate(-50%, -50%); width: 130px; height: 130px; z-index: 500; pointer-events: none; 
+        }
+        #visual-bell { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 30% 30%, #f1c40f, #f39c12); 
+            border-radius: 50%; border: 4px solid #d35400; 
+            box-shadow: 0 8px 0 #a04000, 0 15px 25px rgba(0,0,0,0.5); 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+        }
+        .total-table-count { font-size: 2rem; font-weight: 900; color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+
+        #touch-overlay { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+        #touch-svg { width: 100%; height: 100%; }
+        .touch-path { fill: rgba(255,255,255,0); stroke: rgba(255,255,255,0.05); stroke-width: 0.05; pointer-events: auto; cursor: pointer; }
+
+        #msg { 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            background: rgba(0,0,0,0.9); color: #fff; padding: 15px 35px; border-radius: 50px; 
+            z-index: 3500; display: none; text-align: center; border: 2px solid #f1c40f; 
+            font-size: 1.5rem; font-weight: bold; pointer-events: none;
+        }
+        .flying-card { 
+            position: fixed; width: 60px; height: 90px; background: #fff; border-radius: 8px; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 9999; pointer-events: none; 
+            display: flex; align-items: center; justify-content: center; font-size: 1.5rem; 
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid #ccc;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-safe-zone">
+        <div class="header-logo"><div class="dad-wrapper"><div class="signature-container">by<div class="logo-container"><div class="logo-text"><span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span></div><div class="sub-text">Desiring Angel Devil</div></div></div></div></div>
+        <div class="header-controls">
+            <button class="icon-btn" onclick="location.reload()">⚙️</button>
+        </div>
+    </div>
+
+    <div id="setup-screen">
+        <div style="font-size:4rem;">🔔</div>
+        <h1 style="color:#f1c40f; font-size:2rem; margin:10px 0;">Emoji Galli</h1>
+        <div class="setting-section">
+            <span class="setting-label">합계 설정</span>
+            <div class="btn-group">
+                <button class="target-btn" onclick="setTarget(4)" id="btn-t-4">4</button>
+                <button class="target-btn selected" onclick="setTarget(5)" id="btn-t-5">5</button>
+                <button class="target-btn" onclick="setTarget(6)" id="btn-t-6">6</button>
+            </div>
+        </div>
+        <div class="setting-section">
+            <span class="setting-label">플레이어 수</span>
+            <div class="btn-group">
+                <button class="start-btn" onclick="initGame(2)">2인</button>
+                <button class="start-btn" onclick="initGame(3)">3인</button>
+                <button class="start-btn" onclick="initGame(4)">4인</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="winner-screen" style="display:none;">
+        <h1 id="winner-name" style="color:#f1c40f; font-size:3rem;">승리!</h1>
+        <button class="start-btn" onclick="location.reload()">다시 시작</button>
+    </div>
+
+    <div id="msg"></div>
+    <div id="touch-overlay"><svg id="touch-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+
+    <div id="bell-visual-container">
+        <div id="visual-bell">
+            <span style="font-size:1.2rem;">🔔</span>
+            <span id="total-count-display" class="total-table-count">0</span>
+        </div>
+    </div>
+
+    <div id="center-pivot">
+        <div id="slot-0" class="player-slot" onclick="flip(0)"></div>
+        <div id="slot-1" class="player-slot" onclick="flip(1)"></div>
+        <div id="slot-2" class="player-slot" onclick="flip(2)"></div>
+        <div id="slot-3" class="player-slot" onclick="flip(3)"></div>
+    </div>
+
+<script>
+    let players = [];
+    let turn = 0;
+    let playerCount = 2;
+    let isAnimating = false;
+    let targetSum = 5;
+    const fruitEmojis = ['🍓', '🍋', '🍑', '🍇'];
+    const cardDistance = '38vmin';
+
+    function setTarget(num) {
+        targetSum = num;
+        [4,5,6].forEach(n => document.getElementById(`btn-t-${n}`).classList.toggle('selected', n === num));
+    }
+
+    function initGame(num) {
+        playerCount = num;
+        document.getElementById('setup-screen').style.display = 'none';
+        setupGameLayout(num);
+        let deck = [];
+        for(let t=0; t<4; t++) [1,1,1,1,1,2,2,2,3,3,3,4,4,5].forEach(c => deck.push({type:t, count:c}));
+        deck.sort(() => Math.random() - 0.5);
+        players = Array.from({length:4}, (_, i) => {
+            return i < num ? 
+            { deck: deck.splice(0, Math.floor(56/num)), table: [], active: true, eliminated: false } : 
+            { deck: [], table: [], active: false, eliminated: true };
+        });
+        
+        // 첫 번째 시작 플레이어 찾기
+        turn = 0;
+        render();
+    }
+
+    function setupGameLayout(num) {
+        const svg = document.getElementById('touch-svg');
+        svg.innerHTML = '';
+        const configs = num === 2 ? [{id:0, a:90, s:0, e:180}, {id:1, a:270, s:180, e:360}] :
+                        num === 3 ? [{id:0, a:90, s:30, e:150}, {id:1, a:210, s:150, e:270}, {id:2, a:330, s:270, e:390}] :
+                        [{id:0, a:45, s:0, e:90}, {id:1, a:135, s:90, e:180}, {id:2, a:225, s:180, e:270}, {id:3, a:315, s:270, e:360}];
+        configs.forEach(cfg => {
+            const slot = document.getElementById(`slot-${cfg.id}`);
+            slot.style.display = 'flex';
+            slot.style.transform = `rotate(${cfg.a-90}deg) translateY(${cardDistance})`;
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", getSectorPath(50, 50, 50, cfg.s, cfg.e));
+            path.setAttribute("class", "touch-path");
+            path.onclick = () => ringBell(cfg.id);
+            svg.appendChild(path);
+        });
+    }
+
+    function getSectorPath(x, y, r, s, e) {
+        const startRad = s * Math.PI / 180, endRad = e * Math.PI / 180;
+        return `M ${x} ${y} L ${x+r*Math.cos(startRad)} ${y+r*Math.sin(startRad)} A ${r} ${r} 0 ${e-s>180?1:0} 1 ${x+r*Math.cos(endRad)} ${y+r*Math.sin(endRad)} Z`;
+    }
+
+    function flip(idx) {
+        if (isAnimating || turn !== idx || players[idx].eliminated || players[idx].deck.length === 0) return;
+        
+        players[idx].table.push(players[idx].deck.shift());
+        
+        // 다음 차례 플레이어 찾기 (생존자만)
+        let next = (turn + 1) % 4;
+        let searchCount = 0;
+        while ((!players[next].active || players[next].eliminated) && searchCount < 4) {
+            next = (next + 1) % 4;
+            searchCount++;
+        }
+        turn = next;
+        
+        checkState();
+        render();
+    }
+
+    function ringBell(pIdx) {
+        if (isAnimating || players[pIdx].eliminated) return;
+        
+        let totals = [0,0,0,0];
+        players.forEach(p => { 
+            if(p.active && p.table.length > 0) {
+                const lastCard = p.table[p.table.length - 1];
+                totals[lastCard.type] += lastCard.count;
+            }
+        });
+        
+        if(totals.some(t => t === targetSum)) {
+            popMsg(`🔔 P${pIdx+1} 획득!`);
+            collectCards(pIdx);
+        } else {
+            popMsg(`❌ 페널티!`);
+            handlePenalty(pIdx);
+        }
+    }
+
+    function collectCards(winnerIdx) {
+        isAnimating = true;
+        const fromSlots = players.map((p, i) => (p.active && p.table.length > 0) ? i : -1).filter(i => i !== -1);
+        
+        if(fromSlots.length === 0) { isAnimating = false; return; }
+        
+        const destRect = document.querySelector(`#slot-${winnerIdx} .deck`).getBoundingClientRect();
+        let count = 0;
+
+        fromSlots.forEach(idx => {
+            const cardEl = document.querySelector(`#slot-${idx} .open-card`);
+            if(!cardEl) return;
+            const r = cardEl.getBoundingClientRect();
+            const f = createFlyer(r.left, r.top, '🃏');
+            
+            setTimeout(() => {
+                f.style.transform = `translate(${destRect.left - r.left}px, ${destRect.top - r.top}px) scale(0.5)`;
+                f.style.opacity = '0';
+            }, 50);
+
+            setTimeout(() => {
+                f.remove();
+                count++;
+                if(count === fromSlots.length) {
+                    players.forEach(p => {
+                        if(p.active) {
+                            players[winnerIdx].deck.push(...p.table);
+                            p.table = [];
+                        }
+                    });
+                    players[winnerIdx].deck.sort(() => Math.random() - 0.5);
+                    isAnimating = false;
+                    checkState();
+                    render();
+                }
+            }, 600);
+        });
+    }
+
+    function handlePenalty(loserIdx) {
+        if(players[loserIdx].deck.length === 0) return;
+        isAnimating = true;
+        
+        const survivors = players.filter((p, i) => p.active && !p.eliminated && i !== loserIdx);
+        if(survivors.length === 0) { isAnimating = false; return; }
+
+        const cardsToGive = Math.min(players[loserIdx].deck.length, survivors.length);
+        const startRect = document.querySelector(`#slot-${loserIdx} .deck`).getBoundingClientRect();
+        let count = 0;
+
+        for(let i=0; i<cardsToGive; i++) {
+            const targetP = survivors[i];
+            const targetIdx = players.indexOf(targetP);
+            const destRect = document.querySelector(`#slot-${targetIdx} .deck`).getBoundingClientRect();
+            const f = createFlyer(startRect.left, startRect.top, '🃏');
+            f.style.background = "linear-gradient(135deg, #c0392b, #8e44ad)";
+
+            setTimeout(() => {
+                f.style.transform = `translate(${destRect.left - startRect.left}px, ${destRect.top - startRect.top}px) rotate(360deg) scale(0.5)`;
+                f.style.opacity = '0';
+            }, 100);
+
+            setTimeout(() => {
+                f.remove();
+                targetP.deck.push(players[loserIdx].deck.pop());
+                count++;
+                if(count === cardsToGive) {
+                    isAnimating = false;
+                    checkState();
+                    render();
+                }
+            }, 700);
+        }
+    }
+
+    function createFlyer(x, y, txt) {
+        const f = document.createElement('div');
+        f.className = 'flying-card';
+        f.style.left = x + 'px'; f.style.top = y + 'px';
+        f.innerText = txt;
+        document.body.appendChild(f);
+        return f;
+    }
+
+    function checkState() {
+        // 탈락자 판별: 덱과 테이블이 모두 비었을 때
+        players.forEach((p, i) => {
+            if(p.active && !p.eliminated && p.deck.length === 0 && p.table.length === 0) {
+                p.eliminated = true;
+                // 현재 턴인 사람이 탈락했다면 즉시 다음 사람에게 넘김
+                if(turn === i) {
+                    let next = (turn + 1) % 4;
+                    let searchCount = 0;
+                    while ((!players[next].active || players[next].eliminated) && searchCount < 4) {
+                        next = (next + 1) % 4;
+                        searchCount++;
+                    }
+                    turn = next;
+                }
+            }
+        });
+
+        // 승리자 판별
+        const survivors = players.filter(p => p.active && !p.eliminated);
+        if(survivors.length === 1) {
+            const winIdx = players.indexOf(survivors[0]);
+            document.getElementById('winner-name').innerText = `P${winIdx+1} 최종 승리!`;
+            document.getElementById('winner-screen').style.display = 'flex';
+        }
+    }
+
+    function render() {
+        let totalOnTable = 0;
+        players.forEach((p, i) => {
+            if(!p.active) return;
+            const el = document.getElementById(`slot-${i}`);
+            el.classList.toggle('active-turn', turn === i);
+            el.style.opacity = p.eliminated ? '0.2' : '1';
+            
+            const totalCount = p.deck.length + p.table.length;
+            totalOnTable += p.table.length;
+            
+            let html = `<div class="player-info">P${i+1} (${totalCount})</div><div class="turn-box"></div>`;
+            html += `<div class="deck ${p.deck.length>1?'stacked':''}"></div>`;
+            
+            if(p.table.length > 0) {
+                const top = p.table[p.table.length-1];
+                html += `<div class="open-card layout-${top.count} ${p.table.length>1?'stacked':''}">`;
+                for(let c=0; c<top.count; c++) html += `<span class="fruit-emoji">${fruitEmojis[top.type]}</span>`;
+                html += `<div class="table-count-badge">${p.table.length}</div></div>`;
+            }
+            el.innerHTML = html;
+        });
+        document.getElementById('total-count-display').innerText = totalOnTable;
+    }
+
+    function popMsg(txt) {
+        const m = document.getElementById('msg');
+        m.innerText = txt; m.style.display = 'block';
+        setTimeout(() => m.style.display = 'none', 1000);
+    }
+</script>
+</body>
+</html>

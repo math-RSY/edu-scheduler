@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8" />
+    <title>주사위흔적게임 by(D.A.D.)</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+        /* -------------------------------------- */
+        /* 주사위흔적게임(완) (1).html 스타일 */
+        /* -------------------------------------- */
+        :root {
+            --cell-size:36px;
+            --gap:2px;
+            --grid-bg:#f5f7fb;
+            --trace-bg:#e0ffe6;
+            --marker-bg:#ffd6a5;
+            --deep-blue:#2b5cff; 
+            --light-blue:#749cff; 
+            --white:#fff;
+            --gray:#dfe7ff;
+            --dark-gray:#2b3a6b;
+        }
+        html, body {
+            height:100%; margin:0;
+            font-family:Inter, system-ui, 'Noto Sans KR', sans-serif;
+            background-color: #444; 
+        }
+        .wrap {
+            min-height:100%; 
+            display:flex; 
+            flex-direction:column; 
+            align-items:center; 
+            padding:20px;
+            justify-content: center; 
+            box-sizing: border-box;
+            position: relative; /* 팝업을 위한 컨테이너 역할 */
+        }
+
+        h1 {font-size:32px; margin:6px 0 14px; text-align:center; color: var(--white);}
+        .layout {display:flex; gap:16px; width:100%; max-width:1260px;}
+        .panel {
+            width:240px; 
+            display:flex; 
+            flex-direction:column; 
+            gap:12px; 
+            color: var(--white);
+        }
+        
+        /* 주사위 전개도 크기 */
+        .diceNet {
+            display:grid; 
+            grid-template-columns:repeat(3,var(--cell-size));
+            grid-template-rows:repeat(4,var(--cell-size));
+            gap:4px;
+            padding:6px; background:var(--white); border-radius:8px;
+            box-shadow:0 2px 10px rgba(20,30,60,0.06);
+        }
+        .face {
+            width:var(--cell-size); height:var(--cell-size);
+            border:1px solid #ddd; border-radius:4px;
+            display:flex; align-items:center; justify-content:center;
+            background:#fbfcff; font-weight:700; 
+            font-size:16px;
+            color: #000; 
+        }
+        .face.start { 
+            background:red !important; 
+            color:var(--white) !important; 
+            font-weight:700 !important; 
+        }
+        .face.empty {background:transparent; border:none;}
+
+
+        /* 컨트롤 버튼 스타일 */
+        .controls {display:flex; flex-direction:column;}
+        .controls > * {font-size:14px; padding:8px; margin-bottom:6px;}
+        .btn {cursor:pointer; border-radius:8px; border:1px solid var(--light-blue); background:var(--light-blue); color:var(--white); transition:all 0.1s; white-space: nowrap;}
+        .btn.secondary {background:var(--white); color:var(--dark-gray); border:1px solid var(--gray);}
+        #generateBtn:not([disabled]) {
+            border:1px solid var(--deep-blue); 
+            background:var(--deep-blue);
+            color:var(--white);
+        }
+        .mode-toggle {display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:6px; padding:0;}
+        .mode-toggle .btn {margin:0; text-align:center; padding:10px 8px;}
+        .mode-toggle .btn.secondary {
+            border:1px solid var(--gray);
+            background:var(--white); 
+            color:var(--dark-gray);
+        }
+
+        /* 게임판 스타일 */
+        .grid {
+            display:grid;
+            grid-template-columns:repeat(15,var(--cell-size)); 
+            grid-template-rows:repeat(17,var(--cell-size));
+            gap:var(--gap); background:var(--grid-bg);
+            padding:8px; border-radius:6px;
+            position: relative;
+            margin-bottom: 0 !important;
+        }
+        .cell {
+            width:var(--cell-size); height:var(--cell-size);
+            background:var(--white); border:1px solid #ddd; border-radius:4px;
+            display:flex; align-items:center; justify-content:center;
+            font-size:14px;
+            position:relative;
+            user-select:none;
+        }
+        .cell.trace {background:var(--trace-bg);}
+        .cell.mark {background:var(--marker-bg); font-size:20px; font-weight:bold;}
+        .cell.start {
+            background:red !important; color:var(--white) !important; font-weight:bold !important;
+        }
+        #answerPopup {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size:48px; font-weight:bold; background:var(--white); padding:20px 40px;
+            border:3px solid #333; border-radius:12px; z-index:9999;
+        }
+        #markerSum {font-size:14px; margin-top:8px; color: var(--white);}
+
+        /* -------------------------------------- */
+        /* 로고 스타일 (최종본) */
+        /* -------------------------------------- */
+        .signature-container {
+            display: flex; align-items: center; color: #DDD; font-size: 16px; 
+            font-weight: bold; font-family: Georgia, 'Times New Roman', Times, serif; 
+            margin-top: 20px; width: 100%; justify-content: flex-end; 
+        }
+        .logo-container {
+            background-color: #000; border: 1px solid #1a1a1a; display: inline-flex;
+            flex-direction: column; justify-content: center; align-items: center;
+            padding: 0; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); 
+        }
+        .logo-text {
+            font-size: 30px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; 
+            text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; 
+        }
+        .initial {
+            letter-spacing: 9px; display: inline-block; margin-right: -10px; 
+        }
+        .dot {
+            margin: 0; padding: 0; display: inline-block; position: relative;
+            top: -4px; font-size: 26px; line-height: 1;
+        }
+        .sub-text {
+            font-size: 6px; color: #a8a8a8; letter-spacing: 0.5px;
+            margin-top: 2px; margin-bottom: 0; line-height: 1;
+        }
+
+        /* -------------------------------------- */
+        /* 게임 규칙 팝업 스타일 추가 */
+        /* -------------------------------------- */
+        .rule-popup {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000; /* 모든 요소 위에 표시 */
+            color: var(--white);
+            /* 초기에는 숨김 */
+            visibility: hidden; 
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .rule-popup.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+        .rule-content {
+            background-color: #333;
+            border: 5px solid #FFD700;
+            padding: 25px 35px;
+            border-radius: 10px;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .rule-content h2 {
+            margin-top: 0;
+            color: #FFD700;
+            text-align: center;
+            font-size: 24px;
+            border-bottom: 1px solid #FFD700;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .rule-content ol {
+            padding-left: 20px;
+            margin-bottom: 20px;
+        }
+        .rule-content li {
+            margin-bottom: 10px;
+        }
+        .rule-content strong {
+            color: var(--trace-bg); /* 강조색 사용 */
+        }
+        .rule-content .close-hint {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 12px;
+            color: #a8a8a8;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>🎲 주사위흔적게임</h1>
+        <div class="layout">
+            <div class="panel">
+                <h3>주사위 전개도</h3>
+                <div class="diceNet">
+                    <div class="face empty"></div><div class="face" id="face-back">5</div><div class="face empty"></div>
+                    <div class="face" id="face-left">4</div><div class="face start" id="face-top">2</div><div class="face" id="face-right">3</div>
+                    <div class="face empty"></div><div class="face" id="face-front">6</div><div class="face empty"></div>
+                    <div class="face empty"></div><div class="face" id="face-bottom">1</div><div class="face empty"></div>
+                </div>
+                <div class="controls">
+                    <div class="mode-toggle">
+                        <button class="btn" id="autoBtn">자동 생성</button>
+                        <button class="btn secondary" id="clickModeBtn">클릭 생성</button>
+                    </div>
+                    <select id="difficulty">
+                        <option value="3">쉬움 (3 꺾임)</option>
+                        <option value="5" selected>보통 (5 꺾임)</option>
+                        <option value="7">어려움 (7 꺾임)</option>
+                    </select>
+                    <button class="btn" id="generateBtn">퍼즐 생성</button>
+                    <button class="btn secondary" id="resetFacesBtn">주사위 전개도 변경</button>
+                    <button class="btn secondary" id="ruleBtn">게임 규칙</button>
+                    <button class="btn secondary" id="checkBtn">정답 확인</button>
+                    <div id="markerSum">현재 마커 합: ?</div>
+                    
+                    <div class="signature-container">
+                        by
+                        <div class="logo-container">
+                            <div class="logo-text">
+                                <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+                            </div>
+                            <div class="sub-text">Desiring Angel Devil</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div id="grid" class="grid"></div>
+            </div>
+        </div>
+
+        <div class="rule-popup" id="rulePopup">
+            <div class="rule-content">
+                <h2>🎲 주사위흔적게임 규칙</h2>
+                <ol>
+                    <li>게임판의 **빨간색 셀**에서 주사위가 시작하며, 이 셀의 숫자는 **주사위의 바닥면**이 됩니다.</li>
+                    <li>주사위는 상하좌우 **수평 또는 수직**으로만 굴러갈 수 있습니다. (대각선 이동 불가)</li>
+                    <li>주사위가 한 칸 굴러갈 때마다 면의 숫자가 바뀝니다. 이때, 새로 바닥에 닿는 면의 숫자가 해당 칸의 **'흔적'**이 됩니다.</li>
+                    <li>경로상에서 이동 방향이 **꺾이는 지점**과 경로의 **마지막 지점**에 마커(①, ② 등)가 표시됩니다.</li>
+                    <li>**정답 확인** 버튼을 눌러 마커가 표시된 셀의 '흔적' 값들을 확인하고, 그 **합계**를 구하는 것이 목표입니다.</li>
+                    <li>**클릭 생성 모드**에서는 플레이어가 직접 경로를 만들어볼 수 있습니다. (단, 겹치는 경로 생성 불가)</li>
+                </ol>
+                <p class="close-hint">화면 아무 곳이나 클릭하여 팝업을 닫을 수 있습니다.</p>
+            </div>
+        </div>
+        <div id="answerPopup" style="display:none;"></div>
+
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+    const ROWS = 17, COLS = 15; 
+    const START = { row: 8, col: 0 };
+    const markers = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫'];
+
+    let dice = { top:2, bottom:1, left:4, right:3, front:6, back:5 };
+    let pathCells = [];
+    let visited = new Map();
+    let clickMode = false;
+    let gridEls = [];
+
+    const gridEl = document.getElementById('grid');
+    const faceEls = {
+        top: document.getElementById('face-top'),
+        bottom: document.getElementById('face-bottom'),
+        left: document.getElementById('face-left'),
+        right: document.getElementById('face-right'),
+        front: document.getElementById('face-front'),
+        back: document.getElementById('face-back')
+    };
+    const markerSumEl = document.getElementById('markerSum');
+    const autoBtn = document.getElementById('autoBtn');
+    const clickModeBtn = document.getElementById('clickModeBtn');
+    const generateBtn = document.getElementById('generateBtn');
+    const rulePopup = document.getElementById('rulePopup');
+    const ruleBtn = document.getElementById('ruleBtn'); // 규칙 버튼 참조 추가
+
+    function key(r,c){ return `${r},${c}`; }
+    function inRange(r,c){ return r>=0 && r<ROWS && c>=0 && c<COLS; }
+    function getCellEl(r,c){ return (gridEls[r] && gridEls[r][c]) || null; }
+
+    function buildGrid(){
+        gridEl.innerHTML = '';
+        gridEls = new Array(ROWS);
+        for (let r=0;r<ROWS;r++){
+            gridEls[r] = new Array(COLS);
+            for (let c=0;c<COLS;c++){
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.r = r;
+                cell.dataset.c = c;
+                cell.addEventListener('click', onCellClick);
+                gridEl.appendChild(cell);
+                gridEls[r][c] = cell;
+            }
+        }
+    }
+
+    function rollSimNew(sim, dir){
+        const { top, bottom, left, right, front, back } = sim;
+        if (dir === 'up') return { top:front, bottom:back, left, right, front:bottom, back:top };
+        if (dir === 'down') return { top:back, bottom:front, left, right, front:top, back:bottom };
+        if (dir === 'left') return { top:right, bottom:left, left:top, right:bottom, front, back };
+        if (dir === 'right') return { top:left, bottom:right, left:bottom, right:top, front, back };
+        return { ...sim };
+    }
+
+    function randomizeFaces(){
+        const vals = [1,2,3,4,5,6].slice();
+        const b = vals.splice(Math.floor(Math.random()*vals.length),1)[0];
+        const t = 7 - b;
+        let remain = [1,2,3,4,5,6].filter(x => x !== b && x !== t);
+        const l = remain.splice(Math.floor(Math.random()*remain.length),1)[0];
+        const r = 7 - l;
+        remain = remain.filter(x => x !== r);
+        const f = remain[0];
+        const ba = 7 - f;
+        dice = { top:t, bottom:b, left:l, right:r, front:f, back:ba };
+        ['top','bottom','left','right','front','back'].forEach(k=>{
+            const el = faceEls[k];
+            if (el) el.textContent = dice[k];
+        });
+        faceEls.top.classList.add('start');
+        visited.set(key(START.row, START.col), { bottom: dice.top });
+        const startEl = getCellEl(START.row, START.col);
+        if (startEl) {
+            startEl.classList.add('start');
+            startEl.textContent = dice.top;
+        }
+    }
+
+    function recomputeVisitedFromPath(){
+        visited.clear();
+        if (!pathCells || pathCells.length === 0) {
+            visited.set(key(START.row, START.col), { bottom: dice.top });
+            return;
+        }
+        
+        visited.set(key(START.row, START.col), { bottom: dice.top });
+
+        let currentSimDice = {...dice};
+        const swap = currentSimDice.top; currentSimDice.top = currentSimDice.bottom; currentSimDice.bottom = swap;
+
+        let prev = { ...pathCells[0] };
+        for (let i=1;i<pathCells.length;i++){
+            const cur = pathCells[i];
+            let dir = null;
+            if (cur.row === prev.row && cur.col === prev.col + 1) dir = 'right';
+            else if (cur.row === prev.row && cur.col === prev.col - 1) dir = 'left';
+            else if (cur.col === prev.col && cur.row === prev.row + 1) dir = 'down';
+            else if (cur.col === prev.col && cur.row === prev.row - 1) dir = 'up';
+            if (dir) currentSimDice = rollSimNew(currentSimDice, dir);
+            visited.set(key(cur.row, cur.col), { bottom: currentSimDice.bottom });
+            prev = { ...cur };
+        }
+    }
+
+    function applyPathUIAfterReset(){
+        for (let r=0;r<ROWS;r++){
+            for (let c=0;c<COLS;c++){
+                const el = getCellEl(r,c);
+                if (!el) continue;
+                el.className = 'cell';
+                el.textContent = '';
+            }
+        }
+        const startVal = dice.top;
+        const startEl = getCellEl(START.row, START.col);
+        if (startEl) {
+            startEl.classList.add('start');
+            startEl.textContent = startVal;
+        }
+        if (!pathCells || pathCells.length === 0) {
+            markerSumEl.textContent = '현재 마커 합: ?';
+            return;
+        }
+        pathCells.forEach(pos=>{
+            const el = getCellEl(pos.row, pos.col);
+            if (!el) return;
+            el.classList.add('trace');
+            if (!(pos.row === START.row && pos.col === START.col)) el.textContent = '';
+        });
+        let markIdx = 0;
+        
+        for (let i=1;i<pathCells.length-1;i++){
+            const prev = pathCells[i-1], cur = pathCells[i], next = pathCells[i+1];
+            let dirPrev=null, dirNext=null;
+            if (cur.row === prev.row && cur.col === prev.col+1) dirPrev='right';
+            else if (cur.row === prev.row && cur.col === prev.col-1) dirPrev='left';
+            else if (cur.col === prev.col && cur.row === prev.row+1) dirPrev='down';
+            else if (cur.col === prev.col && cur.row === prev.row-1) dirPrev='up';
+            if (next.row === cur.row && next.col === cur.col+1) dirNext='right';
+            else if (next.row === cur.row && next.col === cur.col-1) dirNext='left';
+            else if (next.col === cur.col && next.row === cur.row+1) dirNext='down';
+            else if (next.col === cur.col && next.row === cur.row-1) dirNext='up';
+            if (dirPrev && dirNext && dirPrev !== dirNext) {
+                const el = getCellEl(cur.row, cur.col);
+                if (el) {
+                    el.classList.add('mark');
+                    el.textContent = markers[markIdx % markers.length];
+                    markIdx++;
+                }
+            }
+        }
+        
+        const last = pathCells[pathCells.length - 1];
+        const lastEl = getCellEl(last.row, last.col);
+        if (lastEl && !(last.row === START.row && last.col === START.col)) {
+            if(!lastEl.classList.contains('mark')) {
+                lastEl.classList.add('mark');
+                if (!lastEl.textContent) lastEl.textContent = markers[markIdx % markers.length] || '◎';
+            }
+        }
+        markerSumEl.textContent = '현재 마커 합: ?';
+    }
+
+    function generatePathWithBends(bends, targetLength = 30) {
+        pathCells = [];
+        visited.clear();
+        let cur = { ...START };
+        pathCells.push(cur);
+        let sim = { ...dice };
+        let tempTop = sim.top;
+        sim.top = sim.bottom;
+        sim.bottom = tempTop;
+        visited.set(key(cur.row, cur.col), { bottom: sim.bottom });
+
+        const startDirs = ['up', 'down', 'right'];
+        let lastDir = startDirs[Math.floor(Math.random() * startDirs.length)];
+
+        const segmentLengths = [];
+        let remainingLength = (15 + bends * 3) - 1; 
+
+        for (let i = 0; i < bends; i++) {
+            const avgSegLen = remainingLength / (bends - i + 1);
+            let segLen = Math.max(1, Math.floor(avgSegLen) + Math.floor(Math.random() * 2) - 1); 
+            segmentLengths.push(segLen);
+            remainingLength -= segLen;
+        }
+        if (remainingLength > 0) segmentLengths.push(remainingLength);
+
+        for (const segLen of segmentLengths) {
+            if (segLen <= 0) continue;
+
+            let d = lastDir;
+            let newDirCandidates = ['up', 'down', 'left', 'right'].filter(dir => {
+                if ((lastDir === 'up' || lastDir === 'down') && (dir === 'left' || dir === 'right')) return true;
+                if ((lastDir === 'left' || lastDir === 'right') && (dir === 'up' || dir === 'down')) return true;
+                return false;
+            });
+
+            if (pathCells.length > 1 && newDirCandidates.length > 0) {
+                d = newDirCandidates[Math.floor(Math.random() * newDirCandidates.length)];
+            } else if (pathCells.length === 1 && !startDirs.includes(d)) {
+                d = startDirs[Math.floor(Math.random() * startDirs.length)];
+            }
+            lastDir = d;
+
+            for (let i = 0; i < segLen; i++) {
+                const next = {
+                    row: cur.row + (d === 'down' ? 1 : (d === 'up' ? -1 : 0)),
+                    col: cur.col + (d === 'right' ? 1 : (d === 'left' ? -1 : 0))
+                };
+                if (!inRange(next.row, next.col) || pathCells.some(p => p.row === next.row && p.col === next.col)) {
+                    return false;
+                }
+                sim = rollSimNew(sim, d);
+                cur = next;
+                pathCells.push({ ...cur });
+                visited.set(key(cur.row, cur.col), { bottom: sim.bottom });
+            }
+        }
+        
+        return true;
+    }
+
+    function onCellClick(e){
+        if (!clickMode) return;
+        const r = Number(e.currentTarget.dataset.r), c = Number(e.currentTarget.dataset.c);
+        const last = pathCells[pathCells.length - 1] || START;
+
+        const existingIndex = pathCells.findIndex(p => p.row === r && p.col === c);
+        if (existingIndex !== -1) {
+            pathCells = pathCells.slice(0, existingIndex + 1);
+            recomputeVisitedFromPath();
+            applyPathUIAfterReset();
+            return;
+        }
+
+        let currentR = last.row;
+        let currentC = last.col;
+
+        const newCells = [];
+        const isTargetReachable = (currentR === r || currentC === c);
+        
+        if (!isTargetReachable) {
+            alert("대각선 이동이나 건너뛰기는 허용되지 않습니다. 인접한 셀 또는 L자 형태로 경로를 이어주세요.");
+            return;
+        }
+        
+        const isOverlapping = (targetR, targetC) => {
+            return pathCells.slice(1).some(cell => cell.row === targetR && cell.col === targetC);
+        };
+
+        let successH = true;
+        let pathH = [];
+        let tempR_H = last.row, tempC_H = last.col;
+        
+        const stepC_H = c > tempC_H ? 1 : (c < tempC_H ? -1 : 0);
+        while(tempC_H !== c) {
+            tempC_H += stepC_H;
+            if (tempC_H === c && tempR_H !== r) break;
+            if (isOverlapping(tempR_H, tempC_H) || !inRange(tempR_H, tempC_H)) { successH = false; break; }
+            pathH.push({row: tempR_H, col: tempC_H});
+        }
+        if (successH) {
+            const stepR_H = r > tempR_H ? 1 : (r < tempR_H ? -1 : 0);
+            while(tempR_H !== r) {
+                tempR_H += stepR_H;
+                if (isOverlapping(tempR_H, tempC_H) || !inRange(tempR_H, tempC_H)) { successH = false; break; }
+                pathH.push({row: tempR_H, col: tempC_H});
+            }
+        }
+
+        let successV = true;
+        let pathV = [];
+        let tempR_V = last.row, tempC_V = last.col;
+
+        const stepR_V = r > tempR_V ? 1 : (r < tempR_V ? -1 : 0);
+        while(tempR_V !== r) {
+            tempR_V += stepR_V;
+            if (tempR_V === r && tempC_V !== c) break;
+            if (isOverlapping(tempR_V, tempC_V) || !inRange(tempR_V, tempC_V)) { successV = false; break; }
+            pathV.push({row: tempR_V, col: tempC_V});
+        }
+        if (successV) {
+            const stepC_V = c > tempC_V ? 1 : (c < tempC_V ? -1 : 0);
+            while(tempC_V !== c) {
+                tempC_V += stepC_V;
+                if (isOverlapping(tempR_V, tempC_V) || !inRange(tempR_V, tempC_V)) { successV = false; break; }
+                pathV.push({row: tempR_V, col: tempC_V});
+            }
+        }
+        
+        if (successH && pathH.length > 0) {
+            newCells.push(...pathH);
+        } else if (successV && pathV.length > 0) {
+            newCells.push(...pathV);
+        } else if (successH && pathH.length === 0 && r === last.row && c === last.col) {
+            return;
+        } else {
+            alert("경로가 겹치거나 그리드를 벗어납니다. 다른 셀을 선택해주세요.");
+            return;
+        }
+        
+        if (newCells.length > 0) {
+            pathCells.push(...newCells);
+        }
+
+        recomputeVisitedFromPath();
+        applyPathUIAfterReset();
+    }
+
+
+    function onCheck(){
+        let sum = 0, delay = 0;
+        
+        let markerValues = new Map();
+        let markIdx = 0;
+        
+        for (let i=1;i<pathCells.length-1;i++){
+            const pos = pathCells[i];
+            const info = visited.get(key(pos.row,pos.col));
+            const val = info?.bottom;
+            
+            const prev = pathCells[i-1], cur = pathCells[i], next = pathCells[i+1];
+            let dirPrev=null, dirNext=null;
+            if (cur.row === prev.row && cur.col === prev.col+1) dirPrev='right';
+            else if (cur.row === prev.row && cur.col === prev.col-1) dirPrev='left';
+            else if (cur.col === prev.col && cur.row === prev.row+1) dirPrev='down';
+            else if (cur.col === prev.col && cur.row === prev.row-1) dirPrev='up';
+            if (next.row === cur.row && next.col === cur.col+1) dirNext='right';
+            else if (next.row === cur.row && next.col === cur.col-1) dirNext='left';
+            else if (next.col === cur.col && next.row === cur.row+1) dirNext='down';
+            else if (next.col === cur.col && next.row === cur.row-1) dirNext='up';
+            
+            if (dirPrev && dirNext && dirPrev !== dirNext) {
+                if (val !== undefined) {
+                    sum += val;
+                    markerValues.set(key(pos.row, pos.col), val);
+                }
+                markIdx++;
+            }
+        }
+        
+        const last = pathCells[pathCells.length - 1];
+        if (pathCells.length > 1 && !(last.row === START.row && last.col === START.col)) {
+            if (!markerValues.has(key(last.row, last.col))) {
+                const lastVal = visited.get(key(last.row, last.col))?.bottom;
+                if (lastVal !== undefined) {
+                    sum += lastVal;
+                    markerValues.set(key(last.row, last.col), lastVal);
+                }
+            }
+        }
+        
+        if (pathCells.length === 1 && pathCells[0].row === START.row && pathCells[0].col === START.col) {
+            sum = 0;
+        }
+
+        for (let i=0;i<pathCells.length;i++){
+            const pos = pathCells[i];
+            const info = visited.get(key(pos.row,pos.col));
+            const val = info?.bottom;
+            if (val === undefined) continue;
+            setTimeout(()=>{
+                const el = getCellEl(pos.row,pos.col);
+                if (el) el.textContent = val;
+            }, delay);
+            delay += 70;
+        }
+        
+        setTimeout(()=>{
+            markerSumEl.textContent = '현재 마커 합: ' + sum;
+            const popup = document.getElementById('answerPopup');
+            popup.textContent = '정답: ' + sum;
+            popup.style.display = 'block';
+            setTimeout(()=>popup.style.display = 'none',3000);
+        }, delay + 100);
+    }
+
+    function setMode(isClickMode) {
+        clickMode = isClickMode;
+        if (clickMode) {
+            clickModeBtn.classList.remove('secondary');
+            autoBtn.classList.add('secondary');
+            generateBtn.disabled = true;
+            generateBtn.classList.add('secondary');
+            generateBtn.classList.remove('btn');
+
+            pathCells = [{ ...START }];
+            recomputeVisitedFromPath();
+            applyPathUIAfterReset();
+        } else {
+            autoBtn.classList.remove('secondary');
+            clickModeBtn.classList.add('secondary');
+            generateBtn.disabled = false;
+            generateBtn.classList.remove('secondary');
+            generateBtn.classList.add('btn');
+        }
+        markerSumEl.textContent = '현재 마커 합: ?';
+    }
+    
+    // --- 게임 규칙 팝업 관련 함수 ---
+    function showRulePopup() {
+        rulePopup.classList.add('visible');
+    }
+
+    function hideRulePopup() {
+        rulePopup.classList.remove('visible');
+    }
+    
+    // 팝업 배경 또는 콘텐츠 클릭 시 닫기
+    rulePopup.addEventListener('click', function(e) {
+        // rule-content 내부 클릭은 무시 (버블링 방지)
+        if (!e.target.closest('.rule-content')) {
+            hideRulePopup();
+        }
+    });
+    // 팝업 콘텐츠 내부 클릭 시에도 닫도록 설정
+    rulePopup.querySelector('.rule-content').addEventListener('click', hideRulePopup);
+
+    // 규칙 버튼 클릭 시 팝업 열기
+    ruleBtn.addEventListener('click', showRulePopup);
+    // --- 게임 규칙 팝업 관련 함수 끝 ---
+
+
+    document.getElementById('generateBtn').addEventListener('click', ()=>{
+        if (clickMode) return;
+        const bends = +document.getElementById('difficulty').value;
+        let success = false, tries=0;
+        while(!success && tries < 500){
+            success = generatePathWithBends(bends, 15 + bends * 3);
+            tries++;
+        }
+        if (!success) { pathCells = [{...START}]; visited.set(key(START.row, START.col), { bottom: dice.top }); }
+        recomputeVisitedFromPath();
+        applyPathUIAfterReset();
+        markerSumEl.textContent = '현재 마커 합: ?';
+    });
+
+    document.getElementById('autoBtn').addEventListener('click', ()=>{ 
+        setMode(false);
+        document.getElementById('generateBtn').click();
+    });
+    
+    document.getElementById('clickModeBtn').addEventListener('click', ()=>{
+        setMode(true);
+    });
+
+    document.getElementById('resetFacesBtn').addEventListener('click', ()=>{
+        randomizeFaces();
+        recomputeVisitedFromPath();
+        applyPathUIAfterReset();
+        markerSumEl.textContent = '현재 마커 합: ?';
+    });
+
+    document.getElementById('checkBtn').addEventListener('click', onCheck);
+
+    // 초기 실행
+    buildGrid();
+    randomizeFaces();
+    setMode(false);
+    
+    // 페이지 로드 시 규칙 팝업 자동 표시
+    showRulePopup(); 
+});
+</script>
+</body>
+</html>

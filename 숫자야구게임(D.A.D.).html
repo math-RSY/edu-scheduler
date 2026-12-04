@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="user-scalable=yes, initial-scale=1.0, minimum-scale=0.1, maximum-scale=10.0">
+    <title>숫자 야구 게임 by(D.A.D.)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh; /* height 대신 min-height 사용 */
+            background-color: #f4f6f8; 
+            margin: 0;
+            /* 터치 줌 동작을 방해하지 않도록 설정 */
+            touch-action: pan-x pan-y pinch-zoom;
+        }
+
+        .container {
+            /* 진한 블루그레이 배경 */
+            background-color: #b0c4de; 
+            
+            padding: 25px;
+            border-radius: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            width: 90%;
+            max-width: 900px;
+            /* 높이 제한을 풀어서 내용물에 맞게 늘어나도록 함 */
+            height: auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        .header-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        h1 { 
+            color: #333; 
+            margin: 0; 
+            font-size: 24px; 
+            text-align: center;
+        }
+
+        /* 시도 횟수 표시용 뱃지 스타일 */
+        .count-badge {
+            background-color: #007bff;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 14px;
+            margin-left: 10px;
+            font-weight: bold;
+        }
+
+        .help-btn {
+            background-color: rgba(255,255,255,0.6);
+            color: #555;
+            border: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            margin-left: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 팝업 스타일 */
+        .popup-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); display: flex;
+            justify-content: center; align-items: center; z-index: 1000;
+        }
+        .popup-content {
+            background-color: white; padding: 25px; border-radius: 20px;
+            width: 80%; max-width: 350px; text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .popup-content h2 { margin-top: 0; color: #007bff; }
+        .popup-content p { text-align: left; line-height: 1.6; font-size: 15px; color: #333; }
+        .popup-note { 
+            margin-top: 20px; font-size: 13px; color: #888; 
+            text-align: center !important; animation: blink 1.5s infinite;
+        }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        /* 레이아웃 구조 */
+        .game-wrapper {
+            display: flex;
+            gap: 25px;
+            flex-direction: column; 
+        }
+
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            flex: 0 0 auto;
+        }
+
+        .bottom-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-top: 10px;
+            flex-direction: row !important; 
+        }
+        
+        .btn-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* 로고 스타일 */
+        .signature-container {
+            display: flex; 
+            align-items: center; 
+            color: #555; 
+            font-size: 16px; 
+            font-weight: bold;
+            font-family: Georgia, 'Times New Roman', Times, serif; 
+            transform: scale(0.5); 
+            transform-origin: center;
+        }
+
+        .logo-container {
+            background-color: #000; 
+            border: 1px solid #1a1a1a; 
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0px 5px; 
+            margin-left: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); 
+            border-radius: 3px;
+        }
+
+        .logo-text {
+            font-size: 30px; 
+            font-weight: bold;
+            color: #FFD700; 
+            font-family: Georgia, 'Times New Roman', Times, serif;
+            margin: 0; 
+            line-height: 1; 
+            text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; 
+        }
+        
+        .initial { letter-spacing: 8px; display: inline-block; margin-right: -9px; }
+        .dot { margin: 0; padding: 0; display: inline-block; position: relative; top: -3px; font-size: 26px; line-height: 1; }
+
+        .sub-text {
+            font-size: 7px; 
+            color: #a8a8a8; 
+            letter-spacing: 1px;
+            font-family: Georgia, 'Times New Roman', Times, serif;
+            margin-top: 2px; 
+            margin-bottom: 2px;
+            line-height: 1;
+        }
+
+        /* 로그 패널 */
+        .log-panel {
+            background-color: rgba(255,255,255,0.85);
+            border-radius: 15px;
+            border: 1px solid rgba(255,255,255,0.9);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex: 1;
+            min-height: 250px; /* 로그창 높이 확보 */
+            max-height: 400px;
+        }
+        .log-header {
+            padding: 12px;
+            background-color: rgba(0,0,0,0.05);
+            text-align: center;
+            font-weight: bold;
+            color: #555;
+            font-size: 15px;
+        }
+        .logs { flex: 1; overflow-y: auto; padding: 15px; }
+
+        /* 반응형 */
+        @media (min-width: 700px) and (orientation: landscape) {
+            .game-wrapper { flex-direction: row; align-items: stretch; }
+            .control-panel { flex: 0 0 320px; margin-right: 15px; justify-content: center; }
+        }
+
+        /* 입력창 디자인 */
+        .mode-selector {
+            display: flex; justify-content: center; gap: 8px; margin-bottom: 20px;
+            background-color: rgba(255,255,255,0.6); padding: 6px; border-radius: 20px;
+        }
+        .mode-btn {
+            flex: 1; padding: 8px 12px; font-size: 13px; border: none; background-color: transparent;
+            cursor: pointer; border-radius: 15px;
+            color: #444; font-weight: bold; transition: 0.2s;
+        }
+        .mode-btn.active {
+            background-color: white; color: #007bff;
+            box-shadow: 0 2px 8px rgba(0,123,255,0.15);
+        }
+
+        .input-group { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+        
+        .digit-input {
+            width: 45px; height: 55px; font-size: 26px; text-align: center;
+            border: 2px solid transparent; 
+            border-radius: 12px;
+            background-color: #ffffff; 
+            font-weight: bold; color: #333; outline: none; padding: 0;
+            transition: 0.2s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+        .digit-input:focus { 
+            border-color: #007bff; 
+            box-shadow: 0 0 0 4px rgba(0,123,255,0.3); 
+            transform: scale(1.05); 
+        }
+
+        .action-btn {
+            padding: 10px; width: 100%; font-size: 15px; cursor: pointer;
+            background-color: #007bff; color: white; border: none;
+            border-radius: 12px;
+            font-weight: bold; transition: 0.2s;
+            box-shadow: 0 4px 6px rgba(0,123,255,0.2);
+        }
+        .action-btn:hover { background-color: #0069d9; transform: translateY(-2px); }
+        .action-btn:active { transform: translateY(0); }
+        .reset-btn { background-color: #718096; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .reset-btn:hover { background-color: #4a5568; }
+        .hint-btn { background-color: #319795; } /* 힌트 버튼 색상 추가 */
+        .hint-btn:hover { background-color: #234e52; }
+        .answer-btn { background-color: #dd6b20; } /* 정답 확인 버튼 색상 추가 */
+        .answer-btn:hover { background-color: #9c4221; }
+
+        .log-item {
+            padding: 10px; border-bottom: 1px solid rgba(0,0,0,0.05); font-size: 16px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .strike { color: #28a745; font-weight: bold; }
+        .ball { color: #d69e2e; font-weight: bold; }
+        .out { color: #e53e3e; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="rulePopup" class="popup-overlay" onclick="togglePopup(false)">
+        <div class="popup-content">
+            <h2>📜 게임 방법</h2>
+            <p>1. <strong>0~9</strong> 중 서로 다른 숫자를 입력하세요.</p>
+            <p>2. 숫자와 위치가 모두 맞으면 <br>&nbsp;&nbsp;&nbsp;👉 <span class="strike">스트라이크(S)</span></p>
+            <p>3. 숫자는 맞지만 위치가 틀리면 <br>&nbsp;&nbsp;&nbsp;👉 <span class="ball">볼(B)</span></p>
+            <p>4. 맞는 숫자가 하나도 없으면 <br>&nbsp;&nbsp;&nbsp;👉 <span class="out">아웃(OUT)</span></p>
+            <p class="popup-note">(화면 아무 곳이나 터치하면 시작합니다)</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header-area">
+            <h1>⚾️ 숫자 야구</h1>
+            <div id="attemptDisplay" class="count-badge" style="display:none;">0회</div>
+            <button class="help-btn" onclick="togglePopup(true)">?</button>
+        </div>
+        
+        <div class="game-wrapper">
+            <div class="control-panel">
+                <div class="mode-selector">
+                    <button class="mode-btn active" onclick="setMode(3)">3자리</button>
+                    <button class="mode-btn" onclick="setMode(4)">4자리</button>
+                    <button class="mode-btn" onclick="setMode(5)">5자리</button>
+                </div>
+
+                <div class="input-group" id="inputContainer"></div>
+                
+                <div class="bottom-controls">
+                    <div class="btn-group">
+                        <button class="action-btn" onclick="playGame()">확인</button>
+                        <button class="action-btn hint-btn" onclick="showHint()">힌트 보기</button>
+                        <button class="action-btn answer-btn" onclick="revealAnswer()">정답 확인</button>
+                        <button class="action-btn reset-btn" onclick="resetGame()">다시하기</button>
+                    </div>
+                    
+                    <div class="signature-container">
+                        by
+                        <div class="logo-container">
+                            <div class="logo-text">
+                                <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right: 0; letter-spacing: 0;">D</span><span class="dot">.</span>
+                            </div>
+                            <div class="sub-text">Desiring Angel Devil</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="log-panel">
+                <div class="log-header">기록판</div>
+                <div class="logs" id="logs"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function togglePopup(show) {
+            const popup = document.getElementById('rulePopup');
+            popup.style.display = show ? 'flex' : 'none';
+        }
+
+        let currentDigits = 3;
+        let computerNumbers = [];
+        let attemptCount = 0; // 시도 횟수 저장 변수
+
+        const logs = document.getElementById('logs');
+        const inputContainer = document.getElementById('inputContainer');
+        const modeButtons = document.querySelectorAll('.mode-btn');
+        const attemptDisplay = document.getElementById('attemptDisplay');
+
+        function setMode(digits) {
+            currentDigits = digits;
+            modeButtons.forEach(btn => btn.classList.remove('active'));
+            modeButtons[digits - 3].classList.add('active');
+            resetGame();
+        }
+
+        function createInputs() {
+            inputContainer.innerHTML = '';
+            for (let i = 0; i < currentDigits; i++) {
+                const input = document.createElement('input');
+                input.type = 'tel';
+                input.className = 'digit-input';
+                input.maxLength = 1;
+                input.inputMode = 'numeric';
+                input.pattern = '[0-9]*';
+                setupInputEvent(input, i);
+                inputContainer.appendChild(input);
+            }
+        }
+
+        function setupInputEvent(input, index) {
+            input.addEventListener('input', () => {
+                input.value = input.value.replace(/[^0-9]/g, '');
+                if (input.value.length === 1) {
+                    const inputs = document.querySelectorAll('.digit-input');
+                    if (index < currentDigits - 1) inputs[index + 1].focus();
+                }
+            });
+
+            input.addEventListener('keydown', (e) => {
+                const inputs = document.querySelectorAll('.digit-input');
+                if (e.key === "Backspace" && input.value === '') {
+                    if (index > 0) inputs[index - 1].focus();
+                }
+                if (e.key === "Enter" && index === currentDigits - 1) playGame();
+            });
+
+            input.addEventListener('focus', () => input.select());
+        }
+
+        function generateNumbers() {
+            const numbers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+            computerNumbers = [];
+            for (let i = 0; i < currentDigits; i++) {
+                const index = Math.floor(Math.random() * numbers.length);
+                computerNumbers.push(numbers[index]);
+                numbers.splice(index, 1);
+            }
+            console.log(`정답(${currentDigits}자리): ` + computerNumbers.join(''));
+        }
+
+        // 힌트 기능
+        function showHint() {
+            if (computerNumbers.length > 0) {
+                const randomPos = Math.floor(Math.random() * computerNumbers.length);
+                alert(`[힌트] 정답의 ${randomPos + 1}번째 자리 숫자는 '${computerNumbers[randomPos]}'입니다.`);
+            }
+        }
+
+        // 정답 확인 기능
+        function revealAnswer() {
+            const answer = computerNumbers.join('');
+            alert(`정답은 '${answer}'입니다! 게임을 새로 시작합니다.`);
+            resetGame();
+        }
+
+        function playGame() {
+            const inputs = document.querySelectorAll('.digit-input');
+            let value = '';
+            inputs.forEach(input => value += input.value);
+
+            if (value.length !== currentDigits) {
+                alert(`숫자 ${currentDigits}개를 모두 입력해주세요!`);
+                for(let input of inputs) {
+                    if(input.value === '') { input.focus(); break; }
+                }
+                return;
+            }
+            
+            if (new Set(value).size !== currentDigits) {
+                alert("중복된 숫자는 입력할 수 없습니다!");
+                clearInputs();
+                return;
+            }
+
+            // 시도 횟수 증가 및 업데이트
+            attemptCount++;
+            updateAttemptDisplay();
+
+            let strike = 0;
+            let ball = 0;
+            const userArr = value.split('').map(Number);
+
+            for (let i = 0; i < currentDigits; i++) {
+                if (userArr[i] === computerNumbers[i]) strike++;
+                else if (computerNumbers.includes(userArr[i])) ball++;
+            }
+
+            const logItem = document.createElement('div');
+            logItem.className = 'log-item';
+            
+            if (strike === currentDigits) {
+                logItem.innerHTML = `<span>🎉 <strong>${value}</strong></span> <span class="strike">정답!</span>`;
+                // 시도 횟수 포함한 성공 메시지
+                setTimeout(() => { 
+                    alert(`축하합니다! ${attemptCount}번 만에 맞히셨습니다!`); 
+                    resetGame(); 
+                }, 100);
+            } else if (strike === 0 && ball === 0) {
+                logItem.innerHTML = `<span>🚫 <strong>${value}</strong></span> <span class="out">아웃</span>`;
+            } else {
+                logItem.innerHTML = `<span>⚾ <strong>${value}</strong></span> <span><span class="strike">${strike}S</span> <span class="ball">${ball}B</span></span>`;
+            }
+            
+            logs.prepend(logItem);
+            clearInputs();
+        }
+
+        function updateAttemptDisplay() {
+            attemptDisplay.style.display = 'block';
+            attemptDisplay.innerText = `${attemptCount}회 시도`;
+        }
+
+        function clearInputs() {
+            const inputs = document.querySelectorAll('.digit-input');
+            inputs.forEach(input => input.value = '');
+            inputs[0].focus();
+        }
+
+        function resetGame() {
+            createInputs();
+            generateNumbers();
+            logs.innerHTML = '';
+            
+            // 카운트 초기화
+            attemptCount = 0;
+            attemptDisplay.style.display = 'none';
+
+            setTimeout(() => {
+                const inputs = document.querySelectorAll('.digit-input');
+                if(inputs.length > 0) inputs[0].focus();
+            }, 50);
+        }
+
+        resetGame();
+    </script>
+</body>
+</html>

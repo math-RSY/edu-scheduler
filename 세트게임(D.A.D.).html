@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=0.6, minimum-scale=0.1, maximum-scale=5.0, user-scalable=yes">
+    <title>세트게임 by(D.A.D.)</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --primary: #4a90e2;
+            --secondary: #95a5a6;
+            --warning: #f1c40f; 
+            --hint-color: #00e676; 
+            --selected: #e3f2fd;
+            --selected-border: #2196f3;
+            --danger: #e74c3c;
+            --text-dark: #333;
+        }
+
+        html, body {
+            touch-action: manipulation; 
+            overflow-x: hidden; 
+        }
+
+        body {
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center; 
+            margin: 0;
+            padding: 20px; 
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 950px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 600px; 
+            margin-bottom: 20px; 
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+
+        h1 { 
+            color: var(--text-dark); 
+            margin: 0; 
+            font-size: 2.2rem; 
+            white-space: nowrap;
+        }
+
+        /* --- 'by'와 로고 박스 전체를 조절 --- */
+        .signature-container {
+            display: flex; 
+            align-items: center; 
+            color: #555; 
+            font-size: 13px; 
+            font-weight: bold;
+            font-family: Georgia, 'Times New Roman', Times, serif; 
+            
+            /* by를 포함한 전체 영역을 50%로 축소 */
+            transform: scale(0.5); 
+            transform-origin: right center; /* 오른쪽 정렬 유지를 위해 오른쪽 기준 축소 */
+        }
+
+        .logo-box {
+            background-color: #000; 
+            border: 1px solid #1a1a1a; 
+            display: inline-flex;
+            flex-direction: column;
+            width: min-content; 
+            padding: 4px 6px; 
+            margin-left: 8px;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5); 
+        }
+
+        .logo-main {
+            font-size: 30px; 
+            font-weight: bold;
+            color: #FFD700; 
+            margin: 0; 
+            line-height: 0.85; 
+            white-space: nowrap;
+            text-shadow: 0 0 5px #FF00FF, 0 0 10px #FFD700; 
+        }
+        
+        .initial { letter-spacing: 5px; margin-right: -3px; }
+        .dot { margin-right: 3px; }
+        .dot:last-child { margin-right: 0; }
+
+        .logo-sub {
+            font-size: 8px; 
+            color: #ccc; 
+            margin-top: 3px; 
+            line-height: 1;
+            display: flex;
+            justify-content: space-between;
+            width: 100%; 
+            font-weight: normal;
+            letter-spacing: 0px; 
+        }
+
+        /* 이하 디자인 및 기능 코드 동일함 (중략 가능하나 무결성을 위해 전체 포함) */
+        #menu-screen, #result-screen {
+            background: white;
+            padding: 30px; 
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 90%; 
+            max-width: 400px; 
+            display: flex;
+            flex-direction: column;
+            gap: 15px; 
+        }
+        #menu-screen h2 { margin-top: 0; font-size: 1.3rem; margin-bottom: 5px; color: var(--text-dark); }
+        .setting-section { background-color: #f8f9fa; padding: 15px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #eee; }
+        .setting-label { font-size: 0.9rem; color: #666; margin-bottom: 10px; display: block; font-weight: bold; }
+        .size-selector { display: flex; justify-content: center; gap: 10px; }
+        .size-btn { flex: 1; padding: 10px; border: 2px solid #ddd; background: white; border-radius: 8px; cursor: pointer; font-weight: bold; color: #888; transition: all 0.2s; }
+        .size-btn.active { border-color: var(--primary); background-color: var(--selected); color: var(--primary); box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2); }
+        .mode-btn { padding: 12px 15px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 12px; cursor: pointer; background-color: var(--primary); color: white; transition: transform 0.1s, box-shadow 0.1s; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .mode-btn span { font-size: 0.8rem; font-weight: normal; opacity: 0.9; }
+        .mode-btn:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(74, 144, 226, 0.3); }
+        .mode-btn:active { transform: scale(0.98); }
+        .mode-time { background-color: #e67e22; }
+        .mode-speed { background-color: #9b59b6; }
+        .mode-zen { background-color: #2ecc71; }
+        .mode-rules { background-color: #34495e; }
+        #game-screen { display: none; flex-direction: column; align-items: center; width: 100%; }
+        .info-panel { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 25px; font-size: 1rem; font-weight: bold; background: white; padding: 10px 25px; border-radius: 50px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); justify-content: center; align-items: center; }
+        .timer-box { color: #d35400; font-family: monospace; font-size: 1.3rem; }
+        #game-board { display: grid; gap: 12px; width: 100%; max-width: 900px; margin-bottom: 30px; transition: all 0.3s ease; justify-content: center; }
+        .card { background-color: var(--card-bg); border: 2px solid #ccc; border-radius: 10px; aspect-ratio: 2 / 3; width: 100%; max-width: 110px; min-width: 60px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 4px 6px rgba(0,0,0,0.05); position: relative; }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 8px 12px rgba(0,0,0,0.1); }
+        .card.selected { border-color: var(--selected-border); border-width: 3px; background-color: var(--selected); transform: scale(1.05); box-shadow: 0 0 10px rgba(33, 150, 243, 0.5); z-index: 10; }
+        .card.hint-highlight { animation: hint-pulse 0.5s ease-in-out 3; border-color: var(--hint-color); border-width: 4px; background-color: #e8f5e9; }
+        @keyframes hint-pulse { 0% { transform: scale(1); box-shadow: 0 0 0 rgba(0, 230, 118, 0); } 50% { transform: scale(1.08); box-shadow: 0 0 20px rgba(0, 230, 118, 0.8); } 100% { transform: scale(1); box-shadow: 0 0 0 rgba(0, 230, 118, 0); } }
+        .shape-svg { width: 90%; height: 29%; }
+        .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+        button { padding: 10px 18px; font-size: 0.95rem; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; background-color: var(--primary); color: white; transition: opacity 0.2s; box-shadow: 0 3px 0 rgba(0,0,0,0.1); }
+        button:active { transform: translateY(2px); box-shadow: none; }
+        button:hover { opacity: 0.9; }
+        button.secondary { background-color: var(--secondary); }
+        button.warning { background-color: var(--warning); color: #333; }
+        button.hint-btn { background-color: #8e44ad; color: white; display: flex; align-items: center; gap: 5px; }
+        button.quit-btn { background-color: var(--danger); }
+        #result-screen { display: none; }
+        .result-title { font-size: 1.8rem; color: #333; }
+        .result-score { font-size: 2.5rem; color: var(--primary); margin: 15px 0; }
+        .result-desc { color: #666; font-size: 1rem; }
+        #rules-popup { display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); z-index: 2000; justify-content: center; align-items: center; cursor: pointer; }
+        .popup-content { background: white; padding: 30px; border-radius: 20px; max-width: 500px; width: 85%; text-align: left; box-shadow: 0 10px 25px rgba(0,0,0,0.3); position: relative; line-height: 1.6; }
+        .popup-content h2 { text-align: center; color: var(--primary); margin-top: 0; }
+        .popup-content ul { padding-left: 20px; margin-bottom: 20px; }
+        .popup-content li { margin-bottom: 8px; font-size: 1rem; }
+        .close-msg { text-align: center; color: #7f8c8d; font-size: 0.8rem; margin-top: 20px; }
+
+        @media (orientation: landscape) and (max-height: 600px) {
+            body { padding: 10px; }
+            header { margin-bottom: 10px; }
+            h1 { font-size: 1.5rem; }
+            .info-panel { margin-bottom: 10px; padding: 5px 15px; font-size: 0.8rem; }
+            #game-board { margin-bottom: 15px; gap: 8px; }
+            .card { max-width: 80px; border-width: 2px; }
+            button { padding: 8px 12px; font-size: 0.8rem; }
+        }
+        @media (max-width: 600px) {
+            h1 { font-size: 1.6rem; }
+            .info-panel { font-size: 0.85rem; padding: 8px 15px;}
+            button { padding: 10px 12px; font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="rules-popup" onclick="closeRules()">
+        <div class="popup-content">
+            <h2>📜 게임 규칙 설명</h2>
+            <p>이 게임은 카드들의 <strong>4가지 속성</strong>을 비교하여 '세트(Set)'를 찾는 게임입니다.</p>
+            <ul>
+                <li><strong>모양:</strong> 원, 사각형, 삼각형</li>
+                <li><strong>색상:</strong> 파랑, 주황, 검정</li>
+                <li><strong>숫자:</strong> 1개, 2개, 3개</li>
+                <li><strong>채우기:</strong> 채움, 비움, 줄무늬</li>
+            </ul>
+            <p style="background:#e3f2fd; padding:10px; border-radius:10px;">
+                <strong>💡 세트(Set)란?</strong><br>
+                3장의 카드를 골랐을 때, 각각의 속성이<br>
+                <strong>모두 같거나</strong>, 혹은 <strong>모두 달라야</strong> 합니다.
+            </p>
+            <div class="close-msg">👆 화면 아무 곳이나 클릭하면 닫힙니다</div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <h1>집합 놀이</h1>
+            <div class="signature-container">
+                by
+                <div class="logo-box">
+                    <div class="logo-main">
+                        <span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="letter-spacing:0; margin-right:0;">D</span><span class="dot">.</span>
+                    </div>
+                    <div class="logo-sub">
+                        <span>D</span><span>e</span><span>s</span><span>i</span><span>r</span><span>i</span><span>n</span><span>g</span>
+                        &nbsp;
+                        <span>A</span><span>n</span><span>g</span><span>e</span><span>l</span>
+                        &nbsp;
+                        <span>D</span><span>e</span><span>v</span><span>i</span><span>l</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div id="menu-screen">
+            <div class="setting-section">
+                <span class="setting-label">🎲 카드 개수 설정</span>
+                <div class="size-selector">
+                    <button class="size-btn" id="btn-size-9" onclick="setBoardSize(9)">9장 (쉬움)</button>
+                    <button class="size-btn active" id="btn-size-12" onclick="setBoardSize(12)">12장 (기본)</button>
+                </div>
+            </div>
+            <h2>게임 모드 선택</h2>
+            <button class="mode-btn mode-time" onclick="startGame('time_limit')">⏳ 타임 어택 (3분)<span>제한 시간 내에 최대한 많이 찾기</span></button>
+            <button class="mode-btn mode-speed" onclick="startGame('speed_run')">🏁 스피드런 (10개)<span>10개를 얼마나 빨리 찾는지 대결</span></button>
+            <button class="mode-btn mode-zen" onclick="startGame('endless')">♾️ 무한 연습<span>시간 제한 없이 자유롭게 연습</span></button>
+            <button class="mode-btn mode-rules" onclick="openRules(event)">📖 게임 설명<span>규칙이 기억나지 않을 때</span></button>
+        </div>
+
+        <div id="game-screen">
+            <div class="info-panel">
+                <span id="score-display">찾은 개수: 0</span>
+                <div class="timer-box" id="timer-display">00:00</div>
+                <span id="target-display" style="color:#7f8c8d; font-size:0.9em;"></span>
+                <span id="message" style="color: #e74c3c; font-weight: normal; min-width: 120px; text-align: center;"></span>
+            </div>
+            <div id="game-board"></div>
+            <div class="controls">
+                <button class="hint-btn" onclick="showHint()">💡 힌트</button>
+                <button class="secondary" onclick="addThreeCards()">+3장 추가</button>
+                <button class="warning" onclick="shuffleBoardCards()">🔄 섞기</button>
+                <button class="quit-btn" onclick="goToMenu()">🏠 메뉴로</button>
+            </div>
+        </div>
+
+        <div id="result-screen">
+            <div class="result-title" id="result-title">게임 종료!</div>
+            <div class="result-desc" id="result-desc">결과 내용</div>
+            <div class="result-score" id="result-value">0</div>
+            <button onclick="goToMenu()">다시 하기</button>
+        </div>
+    </div>
+
+    <svg width="0" height="0" style="position: absolute;">
+        <defs>
+            <pattern id="striped-blue" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" style="stroke:#0074D9; stroke-width:4" /></pattern>
+            <pattern id="striped-orange" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" style="stroke:#D35400; stroke-width:4" /></pattern>
+            <pattern id="striped-black" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" style="stroke:#333333; stroke-width:4" /></pattern>
+        </defs>
+    </svg>
+
+    <script>
+        const SHAPES = ['circle', 'rect', 'triangle'];
+        const COLORS = ['blue', 'orange', 'black'];
+        const COLOR_HEX = { 'blue': '#0074D9', 'orange': '#D35400', 'black': '#333333' };
+        const NUMBERS = [1, 2, 3];
+        const FILLS = ['solid', 'empty', 'striped'];
+        const TIME_LIMIT_SECONDS = 180; 
+        const SPEED_RUN_TARGET = 10;    
+
+        let deck = [];
+        let board = [];
+        let selectedIndices = [];
+        let score = 0;
+        let gameMode = ''; 
+        let timerInterval = null;
+        let timeElapsed = 0;
+        let timeRemaining = 0;
+        let isGameActive = false;
+        let isHintActive = false;
+        let initialBoardSize = 12;
+
+        function closeRules() { document.getElementById('rules-popup').style.display = 'none'; }
+        function openRules(event) { if(event) event.stopPropagation(); document.getElementById('rules-popup').style.display = 'flex'; }
+
+        function setBoardSize(size) {
+            initialBoardSize = size;
+            document.getElementById('btn-size-9').classList.remove('active');
+            document.getElementById('btn-size-12').classList.remove('active');
+            document.getElementById(`btn-size-${size}`).classList.add('active');
+        }
+
+        function showScreen(screenId) {
+            document.getElementById('menu-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'none';
+            document.getElementById(screenId).style.display = 'flex';
+        }
+
+        function goToMenu() { stopTimer(); isGameActive = false; showScreen('menu-screen'); }
+
+        function startGame(mode) {
+            gameMode = mode;
+            score = 0;
+            selectedIndices = [];
+            deck = [];
+            board = [];
+            isGameActive = true;
+            createDeck();
+            drawCards(initialBoardSize);
+            const targetDisplay = document.getElementById('target-display');
+            if (gameMode === 'time_limit') {
+                timeRemaining = TIME_LIMIT_SECONDS;
+                updateTimerDisplay(timeRemaining);
+                targetDisplay.innerText = "제한 시간: 3분";
+            } else if (gameMode === 'speed_run') {
+                timeElapsed = 0;
+                updateTimerDisplay(0);
+                targetDisplay.innerText = `목표: ${SPEED_RUN_TARGET}개 찾기`;
+            } else { 
+                timeElapsed = 0;
+                updateTimerDisplay(0);
+                targetDisplay.innerText = "무한 모드";
+            }
+            updateScore();
+            showScreen('game-screen');
+            startTimer();
+            showMessage(`${initialBoardSize}장 모드 시작!`, "green");
+            window.addEventListener('resize', renderBoard);
+        }
+
+        function startTimer() {
+            stopTimer();
+            timerInterval = setInterval(() => {
+                if (!isGameActive) return;
+                if (gameMode === 'time_limit') {
+                    timeRemaining--;
+                    updateTimerDisplay(timeRemaining);
+                    if (timeRemaining <= 0) finishGame(true); 
+                } else {
+                    timeElapsed++;
+                    updateTimerDisplay(timeElapsed);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() { if (timerInterval) clearInterval(timerInterval); }
+        function updateTimerDisplay(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').innerText = `${m}:${s}`;
+        }
+
+        function finishGame(isTimeOver) {
+            stopTimer();
+            isGameActive = false;
+            window.removeEventListener('resize', renderBoard);
+            const titleEl = document.getElementById('result-title');
+            const descEl = document.getElementById('result-desc');
+            const valueEl = document.getElementById('result-value');
+            if (gameMode === 'time_limit') {
+                titleEl.innerText = "시간 종료!";
+                descEl.innerText = "3분 동안 찾은 개수";
+                valueEl.innerText = `${score}개`;
+            } else if (gameMode === 'speed_run') {
+                titleEl.innerText = "목표 달성!";
+                descEl.innerText = "10개를 찾는 데 걸린 시간";
+                const m = Math.floor(timeElapsed / 60);
+                const s = timeElapsed % 60;
+                valueEl.innerText = `${m}분 ${s}초`;
+            }
+            showScreen('result-screen');
+        }
+
+        function createDeck() {
+            for (let s of SHAPES) { for (let c of COLORS) { for (let n of NUMBERS) { for (let f of FILLS) {
+                deck.push({ shape: s, color: c, number: n, fill: f });
+            }}}}
+            shuffleArray(deck);
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function drawCards(count) {
+            for (let i = 0; i < count; i++) { if (deck.length > 0) board.push(deck.pop()); }
+            renderBoard();
+        }
+
+        function renderBoard() {
+            if (!isGameActive) return;
+            const boardEl = document.getElementById('game-board');
+            const totalCards = board.length;
+            const isLandscape = window.innerWidth > window.innerHeight;
+            if (isLandscape) {
+                const columns = Math.ceil(totalCards / 3);
+                boardEl.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
+            } else {
+                boardEl.style.gridTemplateColumns = `repeat(3, 1fr)`;
+            }
+            boardEl.innerHTML = '';
+            board.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = `card ${selectedIndices.includes(index) ? 'selected' : ''}`;
+                cardEl.id = `card-${index}`;
+                cardEl.onclick = () => toggleSelect(index);
+                for (let i = 0; i < card.number; i++) { cardEl.innerHTML += getSvgShape(card); }
+                boardEl.appendChild(cardEl);
+            });
+        }
+
+        function getSvgShape(card) {
+            let actualColor = COLOR_HEX[card.color];
+            let fillAttr = 'transparent';
+            let strokeColor = actualColor;
+            let strokeWidth = "8";
+            if (card.fill === 'solid') fillAttr = actualColor;
+            else if (card.fill === 'striped') fillAttr = `url(#striped-${card.color})`;
+            let shapeTag = '';
+            if (card.shape === 'circle') shapeTag = `<circle cx="50%" cy="50%" r="40%" fill="${fillAttr}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+            else if (card.shape === 'rect') shapeTag = `<rect x="8%" y="10%" width="84%" height="80%" rx="5" ry="5" fill="${fillAttr}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+            else if (card.shape === 'triangle') shapeTag = `<polygon points="50,8 92,88 8,88" fill="${fillAttr}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+            return `<svg class="shape-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${shapeTag}</svg>`;
+        }
+
+        function toggleSelect(index) {
+            if (!isGameActive) return;
+            const pos = selectedIndices.indexOf(index);
+            if (pos >= 0) selectedIndices.splice(pos, 1);
+            else if (selectedIndices.length < 3) selectedIndices.push(index);
+            renderSelection();
+            if (selectedIndices.length === 3) setTimeout(checkSet, 200);
+        }
+
+        function renderSelection() {
+             board.forEach((_, index) => {
+                const el = document.getElementById(`card-${index}`);
+                if(el) {
+                    if (selectedIndices.includes(index)) el.classList.add('selected');
+                    else el.classList.remove('selected');
+                }
+             });
+        }
+
+        function checkSet() {
+            if (selectedIndices.length !== 3) return;
+            const c1 = board[selectedIndices[0]], c2 = board[selectedIndices[1]], c3 = board[selectedIndices[2]];
+            if (isSet(c1, c2, c3)) {
+                score++;
+                showMessage("성공! 🎉", "green");
+                selectedIndices.sort((a, b) => b - a);
+                let needRefill = (board.length <= initialBoardSize);
+                selectedIndices.forEach(idx => {
+                    if (needRefill && deck.length > 0) board[idx] = deck.pop();
+                    else board.splice(idx, 1);
+                });
+                while (board.length < initialBoardSize && deck.length > 0) board.push(deck.pop());
+                selectedIndices = [];
+                updateScore();
+                renderBoard();
+                if (gameMode === 'speed_run' && score >= SPEED_RUN_TARGET) finishGame(false);
+            } else {
+                showMessage("오답입니다.", "red");
+                selectedIndices = [];
+                renderSelection();
+            }
+        }
+
+        function showHint() {
+            if (isHintActive || !isGameActive) return;
+            const validSets = [];
+            const n = board.length;
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    for (let k = j + 1; k < n; k++) {
+                        if (isSet(board[i], board[j], board[k])) validSets.push([i, j, k]);
+                    }
+                }
+            }
+            if (validSets.length === 0) { showMessage("조합 없음. (+3장)하세요!", "red"); return; }
+
+            let hintIndex = -1;
+            if (selectedIndices.length > 0) {
+                const potentialSet = validSets.find(set => selectedIndices.every(selIdx => set.includes(selIdx)));
+                if (potentialSet) hintIndex = potentialSet.find(idx => !selectedIndices.includes(idx));
+            }
+            if (hintIndex === -1) hintIndex = validSets[0][0];
+
+            const cardEl = document.getElementById(`card-${hintIndex}`);
+            if (cardEl) {
+                isHintActive = true;
+                cardEl.classList.add('hint-highlight');
+                showMessage("힌트!", "green");
+                setTimeout(() => {
+                    cardEl.classList.remove('hint-highlight');
+                    isHintActive = false;
+                }, 1500); 
+            }
+        }
+
+        function shuffleBoardCards() {
+            if (board.length === 0 || !isGameActive) return;
+            selectedIndices = [];
+            shuffleArray(board);
+            showMessage("섞기 완료", "green");
+            renderBoard();
+        }
+
+        function addThreeCards() {
+            if (deck.length === 0) { showMessage("덱이 비었습니다."); return; }
+            drawCards(3);
+            showMessage("3장 추가", "green");
+        }
+
+        function checkAttr(v1, v2, v3) { return (v1 === v2 && v2 === v3) || (v1 !== v2 && v2 !== v3 && v1 !== v3); }
+        function isSet(c1, c2, c3) {
+            return checkAttr(c1.shape, c2.shape, c3.shape) &&
+                   checkAttr(c1.color, c2.color, c3.color) &&
+                   checkAttr(c1.number, c2.number, c3.number) &&
+                   checkAttr(c1.fill, c2.fill, c3.fill);
+        }
+
+        let messageTimeout;
+        function showMessage(msg, color = 'black') {
+            const el = document.getElementById('message');
+            el.innerText = msg;
+            el.style.color = color === 'green' ? '#27ae60' : '#e74c3c';
+            clearTimeout(messageTimeout);
+            messageTimeout = setTimeout(() => { el.innerText = ''; }, 2000);
+        }
+
+        function updateScore() { document.getElementById('score-display').innerText = `찾은 개수: ${score}`; }
+    </script>
+</body>
+</html>
