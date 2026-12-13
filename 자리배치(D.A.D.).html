@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>자리배치 by(D.A.D.)</title>
+    <style>
+        :root { --primary: #5c7cfa; --bg: #f1f3f5; --grid: 15px; --size: 30px; --lock: #e03131; --boy: #4dabf7; --girl: #ff6b6b; --prio: #fcc419; --hidden: #7950f2; }
+        body, html { margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; background: var(--bg); color: #495057; height: 100%; overflow: hidden; touch-action: none; }
+
+        @media print {
+            body > *:not(#printLayer) { display: none !important; }
+            #printLayer { display: block !important; width: 100%; padding: 20px; }
+            .print-container { display: flex; flex-direction: column; align-items: center; gap: 50px; page-break-after: always; }
+            .print-section { border: 1px solid #eee; padding: 20px; position: relative; display: flex; flex-direction: column; align-items: center; }
+            .print-workspace-copy { position: relative; border: 2px solid #333; transform-origin: center; }
+            .print-footer { margin-top: 20px; font-size: 18px; font-weight: bold; text-align: center; color: #000; }
+            .print-label { position: absolute; top: -10px; left: 10px; background: white; padding: 0 10px; font-size: 12px; color: #666; }
+            
+            .seat { position: absolute !important; width: 30px !important; height: 30px !important; border: 1px solid #ccc !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; background: #fff !important; }
+            .seat.boy { border-bottom: 3px solid #4dabf7 !important; }
+            .seat.girl { border-bottom: 3px solid #ff6b6b !important; }
+            .seat .name { font-size: 9px !important; font-weight: bold !important; }
+            .seat .num { font-size: 7px !important; }
+            .teacher-desk { position: absolute !important; width: 80px !important; height: 20px !important; background: #495057 !important; color: white !important; display: flex !important; align-items: center !important; justify-content: center !important; font-size: 10px !important; border-radius: 4px !important; }
+            
+            /* 수정 2: 교사 시점 인쇄 시 글자가 뒤집히지 않도록 좌석 내부 글자만 180도 재회전 */
+            .print-workspace-copy.flipped { transform: rotate(180deg) !important; }
+            .print-workspace-copy.flipped .seat { transform: rotate(180deg) !important; }
+            .print-workspace-copy.flipped .teacher-desk { transform: rotate(180deg) !important; } 
+        }
+
+        .top-bar { position: fixed; top: 0; left: 0; width: 100%; height: 50px; background: white; display: flex; align-items: center; padding: 0 10px; gap: 8px; border-bottom: 1px solid #dee2e6; z-index: 2000; box-sizing: border-box; }
+        .logo { font-weight: 900; font-size: 24px; color: var(--primary); margin-right: 5px; letter-spacing: -0.5px; }
+        .nav-select { padding: 4px; border-radius: 4px; border: 1px solid #dee2e6; font-size: 11px; background: #fff; }
+
+        .view-port { width: 100vw; height: calc(100vh - 50px); margin-top: 50px; overflow: auto; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #e9ecef; gap: 10px; }
+        
+        #workspace-wrapper { transition: transform 0.2s ease; display: flex; justify-content: center; align-items: center; }
+        
+        #workspace { position: relative; width: 500px; height: 400px; background: white; background-image: radial-gradient(#adb5bd 1px, transparent 1px); background-size: var(--grid) var(--grid); border: 3px solid #495057; box-shadow: 0 10px 25px rgba(0,0,0,0.1); flex-shrink: 0; transition: transform 0.4s ease; transform-origin: center center; }
+        #workspace.flipped { transform: rotate(180deg); }
+
+        .teacher-desk { position: absolute; width: 80px; height: 20px; background: #495057; color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; border-radius: 4px; transition: transform 0.4s ease; }
+        #workspace.flipped .teacher-desk { transform: rotate(180deg); }
+
+        .seat { position: absolute; width: var(--size); height: var(--size); background: white; border: 1px solid #dee2e6; border-radius: 4px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: grab; z-index: 10; box-sizing: border-box; user-select: none; transition: border 0.2s, background 0.2s, box-shadow 0.2s, left 0s, top 0s; touch-action: none; }
+        #workspace.flipped .seat { transform: rotate(180deg); }
+        .seat.dragging { opacity: 0.8; z-index: 1000 !important; border: 2px solid var(--primary); transform: scale(1.15) !important; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: none !important; cursor: grabbing; }
+        #workspace.flipped .seat.dragging { transform: rotate(180deg) scale(1.15) !important; }
+
+        .seat.selected { border: 2.5px solid var(--primary); background: #edf2ff; z-index: 100; }
+        .seat.locked { border: 2px solid var(--lock); background: #fff5f5; z-index: 5; }
+        .seat.priority-spot { border: 2.5px solid var(--prio); box-shadow: 0 0 8px rgba(252, 196, 25, 0.6); z-index: 20;}
+        .seat.hidden-spot { border: 2.5px solid var(--hidden); z-index: 21; }
+        
+        .seat.boy { border-bottom: 3px solid var(--boy); }
+        .seat.girl { border-bottom: 3px solid var(--girl); }
+        .seat .name { font-weight: bold; font-size: 9px; pointer-events: none; white-space: nowrap; overflow: hidden; }
+        .seat .num { font-size: 7px; color: #adb5bd; pointer-events: none; }
+        .lock-icon { position: absolute; top: -6px; right: -6px; font-size: 10px; background:white; border-radius:50%; width:12px; height:12px; display:flex; justify-content:center; align-items:center; border:1px solid var(--lock); color:var(--lock); display: none;}
+        .seat.locked .lock-icon { display: flex; }
+
+        /* 시그니처 로고 스타일 */
+        .signature-container { display: flex; align-items: center; color: #868e96; font-size: 16px; font-weight: bold; font-family: Georgia, serif; transform: scale(0.35); margin-top: 10px; }
+        .logo-container { background-color: #000; border: 1px solid #1a1a1a; display: inline-flex; flex-direction: column; justify-content: center; align-items: center; padding: 0px 5px; margin-left: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.7); }
+        .logo-text { font-size: 40px; font-weight: bold; color: #FFD700; margin: 0; line-height: 1; text-shadow: 0 0 7px #FF00FF, 0 0 15px #FFD700; }
+        .initial { letter-spacing: 12px; display: inline-block; margin-right: -13px; }
+        .dot { margin: 0; padding: 0; display: inline-block; position: relative; top: -5px; font-size: 35px; line-height: 1; }
+        .sub-text { font-size: 8px; color: #a8a8a8; letter-spacing: 1px; margin-top: 2px; line-height: 1; }
+
+        #settingsWindow { position: fixed; top: 60px; right: 20px; display: flex; flex-direction: column; background: white; border-radius: 8px; box-shadow: 0 5px 20px rgba(0,0,0,0.25); z-index: 3000; border: 1px solid #adb5bd; width: auto; max-width: 95vw; max-height: 90vh; transition: width 0.3s ease; }
+        .window-header { padding: 6px 10px; background: #343a40; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 7px 7px 0 0; cursor: move; font-size: 11px; font-weight: bold; touch-action: none; user-select: none; height: 26px; box-sizing: border-box; }
+        .window-body { display: flex; flex-direction: row; overflow: hidden; } 
+        
+        .panel-ctrl { width: 185px; padding: 4px; display: flex; flex-direction: column; gap: 2px; background: #fff; border-radius: 0 0 8px 8px; flex-shrink: 0; overflow-y: auto; max-height: 85vh; }
+        .panel-list { display: none; width: 220px; padding: 5px; flex-direction: column; border-left: 1px solid #dee2e6; background: #f8f9fa; max-height: 85vh; overflow-y: auto; box-sizing: border-box; }
+        
+        .ctrl-group { background: #f8f9fa; padding: 3px; border-radius: 4px; display: flex; flex-direction: column; gap: 2px; border: 1px solid #dee2e6; margin-bottom: 1px; }
+        .label { font-size: 9px; color: #868e96; font-weight: 800; display: flex; justify-content: space-between; margin-bottom: 0px; }
+        
+        button { padding: 0 5px; border: none; border-radius: 3px; cursor: pointer; font-size: 10px; font-weight: bold; background: #e9ecef; white-space: nowrap; height: 22px; display: flex; align-items: center; justify-content: center; }
+        .input-text { width: 100%; border: 1px solid #dee2e6; border-radius: 3px; padding: 2px 4px; font-size: 10px; box-sizing: border-box; height: 22px; }
+        .nav-select { padding: 0 2px; border-radius: 3px; border: 1px solid #dee2e6; font-size: 10px; background: #fff; height: 22px; }
+        
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-flip { background: #ffd43b; color: #495057; }
+        .btn-save { background: #2f9e44; color: white; }
+        .btn-close { background: none; color: white; border: none; font-size: 14px; padding: 0 4px; cursor: pointer; height: auto; }
+        .btn-add { background: #51cf66; color: white; }
+        .btn-danger { background: #ff6b6b; color: white; }
+        .btn-edit { background: #fd7e14; color: white; }
+        .btn-prio-mode { background: #dee2e6; border: 1px solid #ced4da; color: #868e96; }
+        .btn-prio-mode.active { background: var(--prio); color: black; border-color: #e67700; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+
+        .stepper { display: flex; align-items: center; background: white; border: 1px solid #dee2e6; border-radius: 3px; flex: 1; height: 22px; }
+        .stepper button { width: 18px; background: #f1f3f5; color: #495057; border-radius: 0; font-size: 10px; padding: 0; cursor: pointer; height: 100%; }
+        .stepper input { width: 100%; border: none; text-align: center; font-size: 10px; font-weight: bold; outline: none; height: 100%; }
+        
+        .student-table-container { flex: 1; overflow-y: auto; border: 1px solid #dee2e6; background: white; max-height: 400px; }
+        .student-table { width: 100%; border-collapse: collapse; font-size: 10px; background: white; table-layout: fixed; }
+        .student-table tr { border-bottom: 1px solid #eee; }
+        .student-table th { background: #e9ecef; position: sticky; top: 0; font-size: 9px; color:#495057; padding: 2px 1px; z-index: 10; border-bottom: 1px solid #dee2e6; }
+        .student-table td { padding: 1px; text-align: center; vertical-align: middle; overflow: hidden; }
+        .student-table input { width: 100%; border: none; outline: none; font-size: 10px; padding: 1px 0; text-align: center; background: transparent; }
+        
+        .btn-del-x { background: none; border: none; padding: 0; margin: 0; color: #adb5bd; cursor: pointer; font-size: 14px; line-height: 1; font-weight: normal; }
+        .btn-del-x:hover { color: #ff6b6b; }
+
+        .layout-item { display: flex; justify-content: space-between; align-items: center; padding: 3px; border-bottom: 1px solid #eee; font-size: 10px; }
+        .layout-item:hover { background: #edf2ff; cursor: pointer; }
+
+        .gender-switch { cursor: pointer; font-weight: bold; font-size: 9px; padding: 1px 3px; border-radius: 3px; display: inline-block; line-height: 1.2; }
+        .gender-m { color: var(--boy); background: #e7f5ff; }
+        .gender-f { color: var(--girl); background: #ffe3e3; }
+        
+        .list-eye { cursor: pointer; font-size: 11px; opacity: 0.2; filter: grayscale(100%); transition: all 0.2s; margin-right: 2px; }
+        .list-eye.active { opacity: 1; filter: none; transform: scale(1.1); }
+        .list-ghost { cursor: pointer; font-size: 11px; opacity: 0.2; transition: all 0.2s; display: none; }
+        .list-ghost.active { opacity: 1; transform: scale(1.1); }
+        .hidden-mode-active .list-ghost { display: inline-block; }
+
+        #curtainLayer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; display: flex; }
+        .curtain-panel { width: 50%; height: 100%; background: var(--primary); transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); position: relative; z-index: 2; }
+        .curtain-left { transform: translateX(-100%); border-right: 2px solid rgba(0,0,0,0.1); }
+        .curtain-right { transform: translateX(100%); border-left: 2px solid rgba(0,0,0,0.1); }
+        .curtain-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-size: 24px; font-weight: bold; z-index: 3; opacity: 0; transition: opacity 0.3s; text-shadow: 0 2px 4px rgba(0,0,0,0.2); white-space: nowrap; }
+        #curtainLayer.active .curtain-left { transform: translateX(0); }
+        #curtainLayer.active .curtain-right { transform: translateX(0); }
+        #curtainLayer.active .curtain-msg { opacity: 1; transition-delay: 0.3s; }
+        #printLayer { display: none; }
+        
+        .option-row { display: flex; justify-content: space-between; align-items: center; font-size: 9px; margin-bottom: 2px; }
+        .toggle-btn { font-size: 9px; padding: 1px 5px; background: #dee2e6; color: #868e96; border-radius: 8px; height: 18px; display: flex; align-items: center; }
+        .toggle-btn.active { background: var(--primary); color: white; }
+
+        #helpModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 340px; background: white; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 5000; padding: 20px; max-height: 85vh; overflow-y: auto; }
+        #helpOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 4999; }
+        .bulk-area { width: 100%; height: 70px; font-size: 10px; padding: 4px; border: 1px solid #dee2e6; border-radius: 4px; margin-bottom: 4px; box-sizing: border-box; resize: none; }
+
+        .hidden-btn-link { display: block; width: 100%; text-align: center; margin-top: 10px; font-size: 10px; color: #ced4da; cursor: pointer; user-select: none; text-decoration: none; border: none; background: none; padding: 5px 0; }
+        .hidden-btn-link:hover { color: #adb5bd; }
+        .hidden-btn-link.active { color: var(--hidden); font-weight: bold; }
+
+        #bulkClassModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 400px; background: white; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 6000; padding: 20px; }
+        .bulk-info-text { font-size: 11px; color: #666; margin-bottom: 10px; line-height: 1.4; background: #f1f3f5; padding: 8px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div id="printLayer"></div>
+
+<div id="bulkClassModal">
+    <div style="font-weight:bold; font-size:16px; margin-bottom:10px; color:var(--primary);">전체 반 일괄 등록 📁</div>
+    <div class="bulk-info-text">
+        [학년 반] 형식으로 구분하여 입력하세요.<br>
+        예: [1학년 1반]<br>1 김철수 남<br>2 이영희 여<br>[1학년 2반]<br>1 박보검 남...
+    </div>
+    <textarea id="bulkClassInput" style="width:100%; height:200px; font-size:12px; border:1px solid #dee2e6; border-radius:4px; padding:10px; box-sizing:border-box; margin-bottom:10px;" placeholder="명단을 입력하세요..."></textarea>
+    <div style="display:flex; gap:5px;">
+        <button class="btn-primary" style="flex:1; height:35px; font-size:14px;" onclick="applyBulkClasses()">등록하기</button>
+        <button style="flex:1; height:35px; font-size:14px;" onclick="document.getElementById('bulkClassModal').style.display='none'">취소</button>
+    </div>
+</div>
+
+<div id="curtainLayer">
+    <div class="curtain-panel curtain-left"></div>
+    <div class="curtain-msg">두근두근 자리 배치...</div>
+    <div class="curtain-panel curtain-right"></div>
+</div>
+
+<div id="helpOverlay" onclick="toggleHelp()"></div>
+<div id="helpModal">
+    <div style="font-weight:bold; font-size:18px; margin-bottom:12px; color:var(--primary); text-align:center; border-bottom:2px solid #f1f3f5; padding-bottom:10px;">사용 설명서 📖</div>
+    <div style="font-size:12px; line-height:1.5; color:#333; max-height: 65vh; overflow-y: auto; padding-right: 5px;">
+        
+        <div style="margin-bottom:15px;">
+            <div style="font-weight:bold; color:#495057; display:flex; align-items:center; gap:5px; margin-bottom:6px; background:#e7f5ff; padding:4px 8px; border-radius:4px;"><span style="color:var(--primary);">1</span> 상단 기본 메뉴</div>
+            <div style="padding-left:5px; color:#555;">
+                • <b>학년/반 선택:</b> 저장된 학년과 반을 이동합니다.<br>
+                • <b>🎲 섞기:</b> 설정된 옵션(랜덤, 짝꿍 등)에 따라 학생들 자리를 바꿉니다.<br>
+                • <b>⚙️ 설정:</b> 세부 기능 조작과 명단을 관리하는 창을 엽니다.
+            </div>
+        </div>
+
+        <div style="margin-bottom:15px;">
+            <div style="font-weight:bold; color:#495057; display:flex; align-items:center; gap:5px; margin-bottom:6px; background:#f3f0ff; padding:4px 8px; border-radius:4px;"><span style="color:#7950f2;">2</span> 자리 기본 조작 및 형태 </div>
+            <div style="padding-left:5px; color:#555;">
+                • <b>드래그:</b> 학생을 마우스로 끌어서 원하는 위치로 이동시킵니다.<br>
+                • <b>자리 맞바꾸기:</b> 학생 한 명을 '클릭'하고 다른 학생을 '클릭'하면 두 사람의 자리가 교환됩니다.<br>
+                • <b>자리 고정 (더블클릭):</b> 학생을 '더블클릭'하면 자물쇠(🔒)가 생기며, [🎲 섞기]를 눌러도 자리가 바뀌지 않습니다.<br>
+                • <b>자동 정렬 도구:</b> 분단/열/모둠 모양을 선택하고 개수(+/-)를 조절한 뒤 <b>[배치 적용]</b>을 누르면 자리가 깔끔하게 재정렬됩니다.
+            </div>
+        </div>
+
+        <div style="margin-bottom:15px; border:1px solid #ffe066; padding:8px; border-radius:6px; background:#fff9db;">
+            <div style="font-weight:bold; color:#e67700; display:flex; align-items:center; gap:5px; margin-bottom:6px;"><span>⭐</span> 특정 자리 우선 배치 기능</div>
+            <div style="padding-left:5px; color:#555;">
+                <b>[보이는 우선 배치 (시력 등)]</b><br>
+                1. 설정에서 <b>[⭐ 우선 배치 설정]</b> 버튼을 켭니다.<br>
+                2. 원하는 '빈 자리(책상)'를 클릭해 별표(⭐)를 만듭니다.<br>
+                3. 명단 패널에서 특정 학생의 <b>[눈(👁️)]</b> 아이콘을 켭니다.<br>
+                4. [🎲 섞기]를 누르면 해당 학생은 무조건 별표 자리에 배치됩니다.<br><br>
+                <b>[보이지 않는 몰래 배치 (요주의 학생 등)]</b><br>
+                1. 명단 패널 맨 아래의 <b>[히든우선배치]</b> 글자를 클릭합니다.<br>
+                2. 원하는 '빈 자리(책상)'를 클릭해 유령(🕵️‍♂️)을 만듭니다.<br>
+                3. 명단 패널에서 대상 학생의 <b>[유령(👻)]</b> 아이콘을 켭니다.<br>
+                4. [🎲 섞기] 시 몰래 지정한 자리에 배정되며, 학생들에겐 이 표시가 보이지 않습니다!
+            </div>
+        </div>
+
+        <div style="margin-bottom:15px;">
+            <div style="font-weight:bold; color:#495057; display:flex; align-items:center; gap:5px; margin-bottom:6px; background:#e3fafc; padding:4px 8px; border-radius:4px;"><span style="color:#0c8599;">4</span> 명단 관리 및 섞기 옵션</div>
+            <div style="padding-left:5px; color:#555;">
+                • <b>명단 보기/숨기기:</b> 우측에 학생 추가, 수정, 삭제 창을 엽니다.<br>
+                • <b>전체 반 일괄 등록:</b> 여러 반 명단을 텍스트로 복사-붙여넣기하여 한 번에 생성합니다.<br>
+                • <b>섞기 옵션:</b> 남녀 짝꿍(남여남여), 혹은 분단/영역별로 남녀를 분리해서 배치할 수 있는 조건을 설정합니다.
+            </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+            <div style="font-weight:bold; color:#495057; display:flex; align-items:center; gap:5px; margin-bottom:6px; background:#ebfbee; padding:4px 8px; border-radius:4px;"><span style="color:#2f9e44;">5</span> 저장, 인쇄 및 기타 기능</div>
+            <div style="padding-left:5px; color:#555;">
+                • <b>🔄 화면 회전:</b> 교탁을 화면 위/아래로 뒤집어 줍니다 (발표 모드).<br>
+                • <b>🖨️ 통합 인쇄:</b> A4 한 장에 학생용(정방향)과 교사용(반전)을 위아래로 깔끔하게 함께 인쇄합니다.<br>
+                • <b>레이아웃 저장:</b> 현재 예쁘게 배치된 자리 모형에 이름(예: '시험대형')을 붙여 저장하고, 언제든 불러올 수 있습니다.<br>
+                • <b>💾 브라우저 저장:</b> 현재 상태를 사용 중인 인터넷 창에 임시로 저장합니다.<br>
+                • <b>📤 파일로 내보내기:</b> 모든 데이터를 하나의 파일(.json)로 PC에 안전하게 백업합니다. <b>(강력 추천)</b><br>
+                • <b>📥 파일 불러오기:</b> 백업해 둔 파일을 다른 PC나 집에서 불러와 복구합니다.
+            </div>
+        </div>
+
+    </div>
+    <button class="btn-primary" style="width:100%; margin-top:15px; padding:10px; font-size:14px; font-weight:bold;" onclick="toggleHelp()">닫기</button>
+</div>
+<div class="top-bar">
+    <div class="logo">자리배치</div>
+    <select id="gradeSelect" class="nav-select" onchange="changeGrade(this.value)"></select>
+    <select id="classSelect" class="nav-select" onchange="changeClass(this.value)" style="margin-left:5px;"></select>
+    <div style="flex:1"></div>
+    <button onclick="startShuffleEffect()" style="background:#ffd43b; color:black;">🎲 섞기</button>
+    <button class="btn-primary" onclick="toggleWindow()" style="margin-left:5px;">⚙️ 설정</button>
+    <button class="btn-primary" onclick="toggleHelp()" style="margin-left:5px; background:#22b8cf; padding:0 10px; font-size:14px; font-weight:bold;">?</button>
+</div>
+
+<div class="view-port">
+    <div id="workspace-wrapper">
+        <div id="workspace">
+            <div id="desk" class="teacher-desk">교 탁</div>
+        </div>
+    </div>
+    <div class="signature-container">by <div class="logo-container"><div class="logo-text"><span class="initial">D</span><span class="dot">.</span><span class="initial">A</span><span class="dot">.</span><span class="initial" style="margin-right:0;letter-spacing:0;">D</span><span class="dot">.</span></div><div class="sub-text">Desiring Angel Devil</div></div></div>
+</div>
+
+<div id="settingsWindow" style="display:none;">
+    <div class="window-header" id="windowHeader"><div>설정 / 관리</div><button class="btn-close" onclick="toggleWindow()">&times;</button></div>
+    <div class="window-body">
+        <div class="panel-ctrl">
+            <div class="ctrl-group">
+                <div class="label">화면 설정 (PC 확대)</div>
+                <div style="display:flex; flex-direction:column; gap:4px;">
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <input type="range" id="zoomRange" min="0.5" max="2.5" step="0.1" value="1.0" oninput="changeZoom(this.value)" style="flex:1;">
+                        <span id="zoomVal" style="font-size:10px; width:25px;">1.0</span>
+                    </div>
+                    <button class="btn-primary" onclick="autoFitZoom()" style="height:18px; font-size:9px;">화면 크기 자동 맞춤</button>
+                </div>
+            </div>
+            <div class="ctrl-group">
+                <div class="label">반 데이터 관리</div>
+                <div style="display:flex; flex-wrap:wrap; gap:2px;">
+                    <button class="btn-add" style="flex:1" onclick="addClass()">+추가</button>
+                    <button class="btn-edit" style="flex:1" onclick="renameClass()">수정</button>
+                    <button class="btn-danger" style="flex:1" onclick="deleteClass()">삭제</button>
+                </div>
+                <button class="btn-primary" style="width:100%; margin-top:2px; background:#748ffc" onclick="document.getElementById('bulkClassModal').style.display='block'">📁 전체 반 일괄 등록</button>
+            </div>
+            <div class="ctrl-group"><div class="label">데이터 이동 (백업)</div>
+                <div style="display:flex; gap:2px; flex-direction:column;">
+                    <button class="btn-primary" onclick="exportToJson()">📤 파일로 내보내기</button>
+                    <button class="btn-edit" onclick="document.getElementById('fileInput').click()">📥 파일 불러오기</button>
+                    <input type="file" id="fileInput" style="display:none" onchange="importFromJson(event)">
+                </div>
+            </div>
+            <div class="ctrl-group"><div class="label">섞기 옵션</div><select id="shuffleMode" class="nav-select" style="width:100%;" onchange="updateOptionUI()"><option value="random" selected>완전 랜덤 (성별무관)</option><option value="pair">남녀 짝꿍 (남-여-남-여)</option><option value="pair_rev">여남 짝꿍 (여-남-여-남)</option><option value="separate">남녀 분단/영역 구분</option></select><div id="optionContainer"><div class="option-row" id="separateOption" style="display:none;"><span>시작성별:</span><button id="sepDirBtn" class="toggle-btn active" onclick="toggleSepDir()">남학생부터</button></div></div></div>
+            <div class="ctrl-group"><div class="label">자동 정렬 도구</div><div style="display:flex; gap:3px; align-items:center;"><select id="layoutType" class="nav-select" style="width:50px;"><option value="bundan">분단</option><option value="column">열</option><option value="modum">모둠</option></select><div class="stepper"><button type="button" onclick="changeLayoutCount(-1)">-</button><input type="number" id="layoutCount" value="4" readonly><button type="button" onclick="changeLayoutCount(1)">+</button></div></div><button class="btn-primary" onclick="applySmartLayout()">배치 적용</button></div>
+            <div class="ctrl-group"><div class="label">기타</div><button id="btnPrioMode" class="btn-prio-mode" onclick="togglePriorityMode()">⭐ 우선 배치 설정</button><button class="btn-flip" onclick="toggleFlip()">🔄 화면 회전 (발표모드)</button><button onclick="toggleListPanel()">📋 명단 보기/숨기기</button><button class="btn-save" onclick="saveData()">💾 브라우저 저장</button></div>
+            <div class="ctrl-group"><div class="label">레이아웃 저장/불러오기</div><div style="display:flex; gap:2px;"><input type="text" id="layoutNameInput" class="input-text" placeholder="이름 (예: 4분단)" style="flex:1; min-width:0;"><button class="btn-add" onclick="saveLayoutSnapshot()">저장</button></div><div id="layoutList" style="max-height:60px; overflow-y:auto; border:1px solid #eee; background:#fff; border-radius:3px;"></div></div>
+            <div class="ctrl-group"><div class="label">출력 문구 설정</div><input type="text" id="printCaptionInput" class="input-text" value="(현재반) 학생들의 자리배치입니다. 예쁜 이름 많이 불러주세요."><button onclick="printData()" class="btn-primary" style="background:#495057">🖨️ 통합 인쇄 (정+반)</button></div>
+        </div>
+        <div id="listPanel" class="panel-list">
+            <div class="label">명단 일괄 등록</div><textarea id="bulkInput" class="bulk-area" placeholder="1 김철수 남&#13;&#10;2 이영희 여..."></textarea><button class="btn-primary" onclick="applyBulkNames()" style="margin-bottom:5px; width:100%;">명단 적용</button>
+            <div class="label">개별 명단 관리</div><div class="student-table-container"><table class="student-table"><thead><tr><th width="12%">번호</th><th width="38%">이름</th><th width="16%">성별</th><th width="24%">관리</th><th width="10%"></th></tr></thead><tbody id="studentTable"></tbody></table></div>
+            <button onclick="addStudent()" style="margin-top:4px; background:white; border:1px dashed #adb5bd; width:100%;">+ 학생 추가</button>
+            <span id="btnHiddenPrio" class="hidden-btn-link" onclick="toggleHiddenPriorityMode()">히든우선배치</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    const GRID=15, S_SIZE=30, WS_W=500, WS_H=400;
+    let isFlipped=false, db=JSON.parse(localStorage.getItem('seat_v70_final'))||null, currentId=null;
+    let selectedIdx=null, dragIdx=null, isDragging=false, maleFirst = true, isPriorityMode = false, isHiddenPriorityMode = false;
+    let currentZoom = 1.0;
+    let startPointerX, startPointerY, startSeatX, startSeatY;
+
+    function init() {
+        const grades = ["1학년","2학년","3학년","4학년","5학년","6학년"];
+        const gHtml = grades.map(g => `<option value="${g}">${g}</option>`).join('');
+        document.getElementById('gradeSelect').innerHTML = gHtml;
+        if(!db) { 
+            db = {}; const firstId = "c_" + Date.now();
+            db[firstId] = { grade: "1학년", name: "1반", layouts: {}, students: Array.from({length: 28}, (_, i) => ({ id: i+1, name: (i+1)+'번', x: 0, y: 0, locked: false, gender: i % 2 === 0 ? 'm' : 'f', isPriorityTarget: false, isPrioritySpot: false, isHiddenTarget: false, isHiddenSpot: false })) }; 
+            currentId = firstId;
+ applySmartLayout(); 
+        } else {
+            currentId = Object.keys(db)[0];
+        }
+        refreshNav(); updateOptionUI(); refreshLayoutList();
+        makeDraggableV2(document.getElementById("settingsWindow"), document.getElementById("windowHeader"));
+        autoFitZoom();
+        window.addEventListener('resize', autoFitZoom);
+        render();
+    }
+
+    function changeZoom(val) {
+        currentZoom = parseFloat(val);
+        document.getElementById('workspace-wrapper').style.transform = `scale(${currentZoom})`;
+        document.getElementById('zoomVal').innerText = currentZoom.toFixed(1);
+        document.getElementById('zoomRange').value = currentZoom;
+    }
+
+    function autoFitZoom() {
+        const viewport = document.querySelector('.view-port');
+        const padding = 40;
+        const availableW = viewport.clientWidth - padding;
+        const availableH = (viewport.clientHeight - 80) - padding;
+        const scaleW = availableW / WS_W;
+        const scaleH = availableH / WS_H;
+        let bestScale = Math.min(scaleW, scaleH);
+        bestScale = Math.max(0.4, Math.min(bestScale, 2.5));
+        changeZoom(bestScale.toFixed(2));
+    }
+
+    function applyBulkClasses() {
+        const raw = document.getElementById('bulkClassInput').value;
+        if(!raw.trim()) return;
+        const lines = raw.split('\n');
+        let tempDb = {};
+        lines.forEach(line => {
+            const trimmedLine = line.trim();
+            if(!trimmedLine) return;
+            if(trimmedLine.startsWith('[') && trimmedLine.endsWith(']')) {
+                const title = trimmedLine.replace('[','').replace(']','');
+                const parts = title.split(' ');
+                let gradeName = parts[0], className = parts[1] || "1반";
+                const newId = "c_" + Date.now() + Math.random();
+                tempDb[newId] = { grade: gradeName, name: className, layouts: {}, students: [] };
+                currentId = newId; 
+            } else if(currentId && tempDb[currentId]) {
+                let p = trimmedLine.split(/\s+/);
+                let num = tempDb[currentId].students.length + 1, name = "이름없음", gender = (num % 2 === 0 ? 'f' : 'm');
+                const last = p[p.length - 1];
+                if(['남','남자','m','M'].includes(last)) { gender = 'm'; p.pop(); }
+                else if(['여','여자','f','F'].includes(last)) { gender = 'f'; p.pop(); }
+                if(p.length > 0 && !isNaN(p[0])) { num = parseInt(p[0]); p.shift(); }
+                name = p.join(' ') || "이름없음";
+                tempDb[currentId].students.push({ id: num, name, x: 0, y: 0, locked: false, gender, isPriorityTarget: false, isPrioritySpot: false, isHiddenTarget: false, isHiddenSpot: false });
+            }
+        });
+        if(Object.keys(tempDb).length > 0) {
+            Object.assign(db, tempDb);
+             const addedIds = Object.keys(tempDb);
+            addedIds.forEach(id => {
+                currentId = id;
+                applySmartLayout();
+            });
+            currentId = addedIds[0];
+            document.getElementById('bulkClassInput').value = "";
+            document.getElementById('bulkClassModal').style.display = 'none';
+            refreshNav(); render(); alert("일괄 등록 완료!");
+        }
+    }
+
+    function exportToJson() {
+        const dataStr = JSON.stringify(db, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `자리배치_데이터_${date}.json`;
+        link.click();
+        alert("파일이 다운로드 되었습니다.");
+    }
+
+    function importFromJson(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                if (confirm("기존 데이터를 덮어씌울까요?")) {
+                    db = importedData;
+                    localStorage.setItem('seat_v70_final', JSON.stringify(db));
+                    location.reload(); 
+                }
+            } catch (err) { alert("올바른 파일이 아닙니다."); }
+        };
+        reader.readAsText(file);
+    }
+
+    function makeDraggableV2(el, handle) {
+        let sX, sY, sL, sT;
+        handle.onpointerdown = (e) => {
+            if(e.target.tagName === 'BUTTON') return;
+            e.preventDefault(); sX = e.clientX; sY = e.clientY;
+            sL = el.getBoundingClientRect().left; sT = el.getBoundingClientRect().top;
+            document.onpointermove = (ev) => { el.style.left = (sL + ev.clientX - sX) + 'px'; el.style.top = (sT + ev.clientY - sY) + 'px'; };
+            document.onpointerup = () => { document.onpointermove = null; };
+        };
+    }
+
+    function render() {
+        const ws = document.getElementById('workspace'); ws.querySelectorAll('.seat').forEach(s => s.remove());
+        document.getElementById('desk').style.left = (WS_W/2 - 40) + 'px'; document.getElementById('desk').style.top = '15px';
+        ws.className = isFlipped ? 'flipped' : '';
+        if(db[currentId]) {
+            db[currentId].students.forEach((s, idx) => {
+                const div = document.createElement('div');
+                let classNames = `seat ${selectedIdx === idx ? 'selected' : ''} ${s.locked ? 'locked' : ''} ${s.gender === 'm' ? 'boy' : 'girl'}`;
+                
+                // 수정 3: 우선배치 및 히든배치 좌석 시각화 로직 복구
+                if(s.isPrioritySpot) classNames += ' priority-spot';
+                if(s.isHiddenSpot) classNames += ' hidden-spot';
+                
+                div.className = classNames; div.style.left = s.x + 'px'; div.style.top = s.y + 'px';
+                
+                let icons = '';
+                if(s.isPriorityTarget) icons += '<span style="position:absolute; top:-5px; left:-5px; font-size:12px; color:#fcc419; z-index:30;">👁️</span>';
+                if(s.isHiddenTarget) icons += '<span style="position:absolute; top:-5px; right:-5px; font-size:12px; z-index:30;">👻</span>';
+                
+                // 우선배치/히든배치 좌석 아이콘 직접 삽입
+                let spotIcons = '';
+                if(s.isPrioritySpot) spotIcons = '<span style="position:absolute; top:-8px; left:-6px; font-size:11px;">⭐</span>';
+                if(isHiddenPriorityMode && s.isHiddenSpot) spotIcons = '<span style="position:absolute; top:-8px; right:-6px; font-size:11px;">🕵️‍♂️</span>';
+
+                div.innerHTML = `${icons}${spotIcons}<div class="num">${s.id}</div><div class="name">${s.name}</div><div class="lock-icon">🔒</div>`;
+
+                div.onpointerdown = (e) => {
+                    // 드래그 시작 시점 캡처 (고정된 상태에서도 드래그 시도는 가능하게 하되 이동만 막음)
+                    isDragging = false;
+                    dragIdx = idx;
+                    startPointerX = e.clientX;
+                    startPointerY = e.clientY;
+                    startSeatX = s.x;
+                    startSeatY = s.y;
+                    div.setPointerCapture(e.pointerId);
+                };
+
+                div.onpointermove = (e) => {
+                    if (dragIdx !== idx || s.locked) return; // 고정된 자리는 이동 불가
+                    const dx = (e.clientX - startPointerX) / currentZoom;
+                    const dy = (e.clientY - startPointerY) / currentZoom;
+                    if (!isDragging && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                        isDragging = true;
+                        div.classList.add('dragging');
+                    }
+                    if (isDragging) {
+                        let nx, ny;
+                        if (!isFlipped) { nx = startSeatX + dx; ny = startSeatY + dy; }
+                        else { nx = startSeatX - dx; ny = startSeatY - dy; }
+                        s.x = Math.max(0, Math.min(nx, WS_W - S_SIZE));
+                        s.y = Math.max(0, Math.min(ny, WS_H - S_SIZE));
+                        div.style.left = s.x + 'px';
+                        div.style.top = s.y + 'px';
+                    }
+                };
+
+                div.onpointerup = (e) => {
+                    if (dragIdx === idx) {
+                        div.releasePointerCapture(e.pointerId);
+                        if (!isDragging) {
+                            if(isHiddenPriorityMode) { s.isHiddenSpot = !s.isHiddenSpot; }
+                            else if(isPriorityMode) { s.isPrioritySpot = !s.isPrioritySpot; }
+                            else { handleSelect(idx); }
+                        } else {
+                            s.x = Math.round(s.x/GRID)*GRID;
+                            s.y = Math.round(s.y/GRID)*GRID;
+                        }
+                        isDragging = false;
+                        dragIdx = null;
+                        div.classList.remove('dragging');
+                        render();
+                    }
+                };
+                
+                // 수정 3: 더블클릭 고정 기능 복구 및 이벤트 전파 방지
+                div.ondblclick = (e) => { 
+                    e.preventDefault();
+                    e.stopPropagation();
+                    s.locked = !s.locked; 
+                    render(); 
+                };
+                ws.appendChild(div);
+            });
+        }
+    }
+
+    function startShuffleEffect() {
+        const layer = document.getElementById('curtainLayer'); layer.classList.add('active');
+        setTimeout(() => {
+            const st = db[currentId].students; const mode = document.getElementById('shuffleMode').value;
+            let unlockedStudents = []; let availableSlots = [];
+            st.forEach(s => { if(!s.locked) { unlockedStudents.push(s); availableSlots.push({x: s.x, y: s.y, isP: s.isPrioritySpot, isH: s.isHiddenSpot}); } });
+            if(unlockedStudents.length === 0) { layer.classList.remove('active'); return; }
+            let hiddenSt = unlockedStudents.filter(s => s.isHiddenTarget); let remainingSt = unlockedStudents.filter(s => !s.isHiddenTarget);
+            let hiddenSlots = availableSlots.filter(sl => sl.isH); let remainingSlots = availableSlots.filter(sl => !sl.isH);
+            hiddenSt.sort(() => Math.random() - 0.5); hiddenSlots.sort(() => Math.random() - 0.5);
+            while(hiddenSt.length > 0 && hiddenSlots.length > 0) { let s = hiddenSt.pop(); let sl = hiddenSlots.pop(); s.x = sl.x; s.y = sl.y; s.isPrioritySpot = sl.isP; s.isHiddenSpot = sl.isH; }
+            let normUnlocked = remainingSt.concat(hiddenSt); let normSlots = remainingSlots.concat(hiddenSlots);
+            let prioSt = normUnlocked.filter(s => s.isPriorityTarget); let normSt = normUnlocked.filter(s => !s.isPriorityTarget);
+            let prioSlots = normSlots.filter(sl => sl.isP); let restSlots = normSlots.filter(sl => !sl.isP);
+            prioSt.sort(() => Math.random() - 0.5); prioSlots.sort(() => Math.random() - 0.5);
+            while(prioSt.length > 0 && prioSlots.length > 0) { let s = prioSt.pop(); let sl = prioSlots.pop(); s.x = sl.x; s.y = sl.y; s.isPrioritySpot = sl.isP; s.isHiddenSpot = sl.isH; }
+            let finalSt = normSt.concat(prioSt); let finalSlots = restSlots.concat(prioSlots); finalSlots.sort((a,b) => (a.y - b.y) || (a.x - b.x));
+            if(mode === 'random') { finalSt.sort(() => Math.random() - 0.5); finalSt.forEach((s, i) => { if(i < finalSlots.length) { s.x = finalSlots[i].x; s.y = finalSlots[i].y; s.isPrioritySpot = finalSlots[i].isP; s.isHiddenSpot = finalSlots[i].isH; } }); } 
+            else if (mode === 'pair' || mode === 'pair_rev') { let boys = finalSt.filter(s => s.gender === 'm').sort(() => Math.random() - 0.5); let girls = finalSt.filter(s => s.gender === 'f').sort(() => Math.random() - 0.5); finalSlots.forEach((sl, i) => { let s = null; const isFirstTurn = (mode === 'pair') ? (i % 2 === 0) : (i % 2 !== 0); if(isFirstTurn) s = boys.length ? boys.pop() : girls.pop(); else s = girls.length ? girls.pop() : boys.pop(); if(s) { s.x = sl.x; s.y = sl.y; s.isPrioritySpot = sl.isP; s.isHiddenSpot = sl.isH; } }); } 
+            else if (mode === 'separate') { const type = document.getElementById('layoutType').value; let boys = finalSt.filter(s => s.gender === 'm').sort(() => Math.random() - 0.5); let girls = finalSt.filter(s => s.gender === 'f').sort(() => Math.random() - 0.5); let groupMap = {}; finalSlots.forEach(sl => { let gidx = 0; if(type === 'bundan') gidx = Math.floor((sl.x - 20) / 90); else if(type === 'column') gidx = Math.floor((sl.x - 20) / 45); else gidx = Math.floor((sl.y - 80) / 90) * 10 + Math.floor((sl.x - 20) / 90); if(!groupMap[gidx]) groupMap[gidx] = []; groupMap[gidx].push(sl); }); let sortedKeys = Object.keys(groupMap).sort((a,b)=>a-b); let curMale = maleFirst; sortedKeys.forEach(k => { let gSlots = groupMap[k]; let target = curMale ? boys : girls; let other = curMale ? girls : boys; gSlots.forEach(sl => { let s = target.length ? target.pop() : other.pop(); if(s) { s.x = sl.x; s.y = sl.y; s.isPrioritySpot = sl.isP; s.isHiddenSpot = sl.isH; } }); curMale = !curMale; }); }
+            render(); layer.classList.remove('active');
+        }, 800);
+    }
+
+    function toggleHiddenPriorityMode() {
+        isHiddenPriorityMode = !isHiddenPriorityMode; const btn = document.getElementById('btnHiddenPrio'); const listPanel = document.getElementById('listPanel');
+        if(isHiddenPriorityMode) { btn.innerText = "히든우선배치완료?"; btn.classList.add('active'); listPanel.classList.add('hidden-mode-active'); isPriorityMode = false; document.getElementById('btnPrioMode').classList.remove('active'); } 
+        else { btn.innerText = "히든우선배치"; btn.classList.remove('active'); listPanel.classList.remove('hidden-mode-active'); }
+        render(); refreshListTable();
+    }
+
+    function printData() {
+        const captionRaw = document.getElementById('printCaptionInput').value; const className = db[currentId].name; const caption = captionRaw.replace('(현재반)', className); const printLayer = document.getElementById('printLayer');
+        const createWsCopy = (flipped) => {
+            const copy = document.createElement('div'); copy.className = 'print-workspace-copy' + (flipped ? ' flipped' : ''); copy.style.width = WS_W + 'px'; copy.style.height = WS_H + 'px';
+            const desk = document.createElement('div'); desk.className = 'teacher-desk'; desk.innerText = '교 탁'; desk.style.left = (WS_W/2 - 40) + 'px'; desk.style.top = '15px'; copy.appendChild(desk);
+            db[currentId].students.forEach(s => { const div = document.createElement('div'); div.className = `seat ${s.gender === 'm' ? 'boy' : 'girl'}`; div.style.left = s.x + 'px'; div.style.top = s.y + 'px'; div.innerHTML = `<div class="num">${s.id}</div><div class="name">${s.name}</div>`; copy.appendChild(div); });
+            return copy;
+        };
+        printLayer.innerHTML = `<div class="print-container"><div class="print-section"><div class="print-label">정방향 (학생 시점)</div><div id="copy1"></div><div class="print-footer">${caption}</div></div><div class="print-section"><div class="print-label">반전형 (교사 시점)</div><div id="copy2"></div><div class="print-footer">${caption}</div></div></div>`;
+        document.getElementById('copy1').appendChild(createWsCopy(false)); document.getElementById('copy2').appendChild(createWsCopy(true)); window.print();
+    }
+
+    function saveLayoutSnapshot() { const name = document.getElementById('layoutNameInput').value.trim(); if(!name) { alert("이름을 입력하세요."); return; } if(!db[currentId].layouts) db[currentId].layouts = {}; db[currentId].layouts[name] = JSON.parse(JSON.stringify(db[currentId].students)); document.getElementById('layoutNameInput').value = ''; refreshLayoutList(); }
+    function refreshLayoutList() { const list = document.getElementById('layoutList'); const layouts = db[currentId].layouts || {}; list.innerHTML = Object.keys(layouts).map(name => `<div class="layout-item"><span onclick="loadLayoutSnapshot('${name}')" style="flex:1">📌 ${name}</span><button onclick="deleteLayoutSnapshot('${name}')" style="color:red; background:none; padding:0 5px;">&times;</button></div>`).join('') || '<div style="font-size:10px; color:#ccc; padding:5px;">없음</div>'; }
+    function loadLayoutSnapshot(name) { if(confirm(`불러오시겠습니까?`)) { db[currentId].students = JSON.parse(JSON.stringify(db[currentId].layouts[name])); render(); refreshListTable(); } }
+    function deleteLayoutSnapshot(name) { if(confirm('삭제하시겠습니까?')) { delete db[currentId].layouts[name]; refreshLayoutList(); } }
+
+    function applySmartLayout() {
+        const type = document.getElementById('layoutType').value; const count = parseInt(document.getElementById('layoutCount').value); 
+        let st = db[currentId].students; st.sort((a,b)=>a.id-b.id); const totalStudents = st.length;
+        if(type==='bundan') { const stepX = 30, gap = 30; const startX = (WS_W - (count*2*stepX + (count-1)*gap))/2; st.forEach((s,i) => { const gIdx = Math.floor((i % (count*2))/2); s.x = startX + gIdx*(stepX*2+gap) + (i%2)*stepX; s.y = 80 + Math.floor(i/(count*2))*45; }); } 
+        else if(type==='column') { const startX = (WS_W - (count*45))/2; st.forEach((s,i) => { s.x = startX + (i%count)*45; s.y = 80 + Math.floor(i/count)*45; }); } 
+        else { const targetGroupCount = count; const baseSize = Math.floor(totalStudents / targetGroupCount); const remainder = totalStudents % targetGroupCount; let currentGroup = 0; let currentInGroup = 0; const groupsPerRow = 3; const groupGapX = 140; const groupGapY = 120; const totalRowWidth = Math.min(targetGroupCount, groupsPerRow) * groupGapX; const startX = (WS_W - totalRowWidth)/2 + 20; st.forEach((s, i) => { const groupSize = baseSize + (currentGroup < remainder ? 1 : 0); const gx = (currentGroup % groupsPerRow) * groupGapX; const gy = Math.floor(currentGroup / groupsPerRow) * groupGapY; const sx = (currentInGroup % 2) * 30; const sy = Math.floor(currentInGroup / 2) * 30; s.x = startX + gx + sx; s.y = 80 + gy + sy; currentInGroup++; if(currentInGroup >= groupSize) { currentGroup++; currentInGroup = 0; } }); }
+        st.forEach(s => { s.x = Math.round(s.x/GRID)*GRID; s.y = Math.round(s.y/GRID)*GRID; }); render();
+    }
+
+    function changeLayoutCount(d) { const i = document.getElementById('layoutCount'); let v = parseInt(i.value) + d; if(v < 1) v = 1; i.value = v; }
+    function toggleSepDir() { maleFirst = !maleFirst; document.getElementById('sepDirBtn').innerText = maleFirst ? "남학생부터" : "여학생부터"; }
+    function toggleWindow(){ const w=document.getElementById('settingsWindow'); w.style.display=(w.style.display==='none'?'flex':'none'); refreshListTable(); }
+    function toggleListPanel() { const p = document.getElementById('listPanel'); const isClosed = p.style.display === 'none' || p.style.display === ''; p.style.display = isClosed ? 'flex' : 'none'; if(isClosed) refreshListTable(); }
+    
+    function refreshListTable() {
+        const t = document.getElementById('studentTable'); if(!t || !db[currentId]) return;
+        t.innerHTML = db[currentId].students.map((s,i) => `
+            <tr>
+                <td><input type="number" value="${s.id}" onchange="db[currentId].students[${i}].id=this.value"></td>
+                <td><input type="text" value="${s.name}" onchange="db[currentId].students[${i}].name=this.value;render()"></td>
+                <td><span class="gender-switch ${s.gender==='m'?'gender-m':'gender-f'}" onclick="toggleGender(${i})">${s.gender==='m'?'남':'여'}</span></td>
+                <td>
+                    <span class="list-eye ${s.isPriorityTarget?'active':''}" onclick="togglePriorityTarget(${i})">👁️</span>
+                    <span class="list-ghost ${s.isHiddenTarget?'active':''}" onclick="toggleHiddenTarget(${i})">👻</span>
+                </td>
+                <td><button class="btn-del-x" onclick="db[currentId].students.splice(${i},1);refreshListTable();render()">&times;</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function applyBulkNames() {
+        const raw = document.getElementById('bulkInput').value; if(!raw.trim()) return; const lines = raw.split('\n').filter(line => line.trim() !== '');
+        if(!confirm(`${lines.length}명의 명단을 적용하시겠습니까?`)) return;
+        db[currentId].students = lines.map((line, i) => {
+            let parts = line.trim().split(/\s+/); let num = i + 1; let gender = (i % 2 === 0) ? 'm' : 'f'; 
+            const last = parts[parts.length - 1]; if(['남','남자','m','M'].includes(last)) { gender = 'm'; parts.pop(); } else if(['여','여자','f','F'].includes(last)) { gender = 'f'; parts.pop(); }
+            if(parts.length > 0 && !isNaN(parts[0])) { num = parseInt(parts[0]); parts.shift(); }
+            return { id: num, name: parts.join(' ') || "이름없음", x: 0, y: 0, locked: false, gender: gender, isPriorityTarget: false, isPrioritySpot: false, isHiddenTarget: false, isHiddenSpot: false };
+        });
+        applySmartLayout(); refreshListTable();
+    }
+
+    function toggleGender(i){ db[currentId].students[i].gender = db[currentId].students[i].gender==='m'?'f':'m'; refreshListTable(); render(); }
+    function togglePriorityTarget(i) { db[currentId].students[i].isPriorityTarget = !db[currentId].students[i].isPriorityTarget; refreshListTable(); render(); }
+    function toggleHiddenTarget(i) { db[currentId].students[i].isHiddenTarget = !db[currentId].students[i].isHiddenTarget; refreshListTable(); render(); }
+    function toggleFlip(){ isFlipped=!isFlipped; render(); }
+    function togglePriorityMode(){ isPriorityMode=!isPriorityMode; document.getElementById('btnPrioMode').classList.toggle('active'); if(isPriorityMode) { isHiddenPriorityMode = false; document.getElementById('btnHiddenPrio').innerText = "히든우선배치"; document.getElementById('btnHiddenPrio').classList.remove('active'); document.getElementById('listPanel').classList.remove('hidden-mode-active'); } render(); }
+    
+    function handleSelect(idx){ 
+        if(selectedIdx===null) selectedIdx=idx; 
+        else { 
+            let s1=db[currentId].students[selectedIdx], s2=db[currentId].students[idx]; 
+            const temp = { id: s1.id, name: s1.name, gender: s1.gender, pt: s1.isPriorityTarget, ht: s1.isHiddenTarget };
+            s1.id = s2.id; s1.name = s2.name; s1.gender = s2.gender; s1.isPriorityTarget = s2.isPriorityTarget; s1.isHiddenTarget = s2.isHiddenTarget;
+            s2.id = temp.id; s2.name = temp.name; s2.gender = temp.gender; s2.isPriorityTarget = temp.pt; s2.isHiddenTarget = temp.ht;
+            selectedIdx=null; render(); refreshListTable(); 
+        } 
+        render(); 
+    }
+
+    // 수정 1: 학년 변경 시 해당 학년의 기존 반으로 이동하도록 로직 수정
+    function changeGrade(v){ 
+        const sameGradeClasses = Object.entries(db).filter(([k, obj]) => obj.grade === v);
+        if(sameGradeClasses.length > 0) {
+            // 해당 학년에 이미 등록된 반이 있다면 첫 번째 반으로 이동
+            currentId = sameGradeClasses[0][0];
+        } else {
+            // 해당 학년에 반이 하나도 없다면 새로 생성 (기존 데이터 유지 방지)
+            const newId = "c_" + Date.now();
+            db[newId] = { grade: v, name: "1반", layouts: {}, students: Array.from({length: 28}, (_, i) => ({ id: i+1, name: (i+1)+'번', x: 0, y: 0, locked: false, gender: i % 2 === 0 ? 'm' : 'f', isPriorityTarget: false, isPrioritySpot: false, isHiddenTarget: false, isHiddenSpot: false })) };
+            currentId = newId;
+            applySmartLayout('modum', 5);
+        }
+        refreshNav(); render(); refreshListTable();
+    }
+
+    function changeClass(id){ currentId=id; 
+    if (db[currentId] && db[currentId].students.length > 0) {
+        const allAtZero = db[currentId].students.every(s => s.x === 0 && s.y === 0);
+        if (allAtZero) {
+            applySmartLayout();
+        }
+    }
+refreshNav(); render(); refreshListTable(); refreshLayoutList(); }
+    
+    function refreshNav(){ 
+        const curGrade = db[currentId].grade; 
+        document.getElementById('gradeSelect').value = curGrade;
+        // 선택한 학년에 해당하는 반 목록만 표시
+        document.getElementById('classSelect').innerHTML = Object.entries(db)
+            .filter(([k,v]) => v.grade === curGrade)
+            .map(([k,v]) => `<option value="${k}" ${k===currentId?'selected':''}>${v.name}</option>`)
+            .join(''); 
+    }
+
+    function addClass() { const name = prompt("새 반 이름:"); if(name) { const newId = "c_" + Date.now(); db[newId] = { grade: db[currentId].grade, name: name, layouts: {}, students: Array.from({length: 28}, (_, i) => ({ id: i+1, name: (i+1)+'번', x: 0, y: 0, locked: false, gender: i % 2 === 0 ? 'm' : 'f', isPriorityTarget: false, isPrioritySpot: false, isHiddenTarget: false, isHiddenSpot: false })) }; currentId = newId; refreshNav(); render(); refreshListTable(); applySmartLayout('modum', 5); } }
+    function renameClass() { const newName = prompt("수정:", db[currentId].name); if(newName) { db[currentId].name = newName; refreshNav(); } }
+    function deleteClass() { if(Object.keys(db).length <= 1) return; if(confirm(`삭제할까요?`)) { delete db[currentId]; currentId = Object.keys(db)[0]; refreshNav(); render(); refreshListTable(); refreshLayoutList(); } }
+    function addStudent(){ const st = db[currentId].students; const lastG = st.length > 0 ? st[st.length-1].gender : 'f'; st.push({id:st.length+1, name:'새학생', x:0, y:0, gender:lastG==='m'?'f':'m', isPriorityTarget:false, isPrioritySpot:false, isHiddenTarget:false, isHiddenSpot:false}); refreshListTable(); render(); }
+    function saveData(){ localStorage.setItem('seat_v70_final', JSON.stringify(db)); alert("저장되었습니다."); }
+    function updateOptionUI() { document.getElementById('separateOption').style.display = (document.getElementById('shuffleMode').value === 'separate') ? 'flex' : 'none'; }
+    function toggleHelp(){ document.getElementById('helpModal').style.display = document.getElementById('helpModal').style.display==='block'?'none':'block'; document.getElementById('helpOverlay').style.display = document.getElementById('helpModal').style.display; }
+
+    init();
+</script>
+</body>
+</html>
